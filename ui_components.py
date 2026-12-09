@@ -137,6 +137,7 @@ def style_results_frame(frame: pd.DataFrame):
 
 def init_state() -> None:
     st.session_state.setdefault("lang", DEFAULT_LANG)
+    st.session_state.setdefault("user_logged_in", False)
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -146,7 +147,6 @@ def inject_styles() -> None:
     div.css-1r6slb0, div.stTabs { background-color: #151a24; border-radius: 15px; padding: 15px; border: 1px solid #2a3441; }
     .stButton>button { background-color: #6366f1; color: white; border-radius: 10px; width: 100%; }
     [data-testid="stSidebar"] { background-color: #151a24; }
-    /* Top 5 Card Style */
     .top-card { background-color: #1e2532; padding: 15px; border-radius: 10px; border-left: 5px solid #10b981; margin-bottom: 10px; }
     .top-card.sell { border-left-color: #ef4444; }
     .top-card.neutral { border-left-color: #f59e0b; }
@@ -165,6 +165,57 @@ def render_footer() -> None:
 def _market_label(market: str) -> str:
     return t(f"market_{market}")
 
+def render_auth_sidebar() -> bool:
+    """সিমুলেটেড লগইন সিস্টেম (ডেটাবেস ছাড়া)"""
+    with st.sidebar:
+        st.markdown("### 👤 একাউন্ট")
+        if st.session_state.get("user_logged_in"):
+            st.success("আপনি লগইন করেছেন (Premium Unlocked)")
+            if st.button("লগআউট"):
+                st.session_state["user_logged_in"] = False
+                st.rerun()
+            return True
+        else:
+            st.info("লগইন করলে প্রিমিয়াম ফিচার পাবেন।")
+            email = st.text_input("ইমেইল", key="login_email")
+            password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
+            if st.button("লগইন / সাইন-আপ"):
+                if email and password:
+                    st.session_state["user_logged_in"] = True
+                    st.success("সফলভাবে লগইন হয়েছে!")
+                    st.rerun()
+                else:
+                    st.error("ইমেইল এবং পাসওয়ার্ড দিন।")
+            return False
+
+def render_extra_features(scan: Optional[ScanState]) -> None:
+    """ফিয়ার অ্যান্ড গ্রিডি এবং পোর্টফোলিও ক্যালকুলেটর"""
+    st.divider()
+    col1, col2 = st.columns(2)
+    
+    with col1:
+        st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি")
+        # ডেমো ডেটা (ভবিষ্যতে API থেকে আসবে)
+        fng_value = 65 
+        st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - Greed", delta="গতকালের চেয়ে +2")
+        st.progress(fng_value / 100)
+        st.caption("ট্রেডাররা এখন লোভী (Greedy) মোডে আছে।")
+
+    with col2:
+        st.markdown("### 🧮 পোর্টফোলিও ক্যালকুলেটর")
+        budget = st.number_input("আপনার বাজেট (USDT):", min_value=1.0, value=100.0, step=10.0)
+        if scan and scan.results:
+            top_coin = scan.results[0]
+            price = top_coin.price
+            if price > 0:
+                quantity = budget / price
+                st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{quantity:.4f} {top_coin.symbol}** কিনতে পারবেন।")
+                st.caption(f"বর্তমান দাম: {format_price(price)}")
+            else:
+                st.warning("দাম পাওয়া যায়নি।")
+        else:
+            st.info("ক্যালকুলেট করতে আগে স্ক্যান করুন।")
+
 def render_sidebar() -> Settings:
     with st.sidebar:
         st.header(t("settings"))
@@ -175,11 +226,13 @@ def render_sidebar() -> Settings:
         timeframe = st.selectbox(t("timeframe"), options=timeframes, index=timeframes.index(DEFAULT_TIMEFRAME) if DEFAULT_TIMEFRAME in timeframes else 0, key=f"timeframe_{market}")
         
         defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
-        st.info(f"এই মার্কেটে মোট {len(defaults)} টি সিম্বল স্ক্যান করা যাবে।")
         
+        if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"):
+            st.session_state[f"symbols_{market}"] = defaults
+            
         selected = st.multiselect(
-            t("symbols"), options=defaults, default=defaults[:10], max_selections=MAX_SYMBOLS_PER_SCAN,
-            help=f"সর্বোচ্চ {MAX_SYMBOLS_PER_SCAN} টি সিম্বল নির্বাচন করতে পারবেন। (১০০টি স্ক্যান করতে ২-৩ মিনিট সময় লাগতে পারে)", key=f"symbols_{market}"
+            t("symbols"), options=defaults, max_selections=MAX_SYMBOLS_PER_SCAN,
+            help=f"সর্বোচ্চ {MAX_SYMBOLS_PER_SCAN} টি সিম্বল।", key=f"symbols_{market}"
         )
         custom_text = st.text_input(t("custom_symbol"), help=t("custom_symbol_help"), key=f"custom_{market}")
         skip_open = st.checkbox(t("skip_open_candle"), help=t("skip_open_candle_help"), key="skip_open_candle")
@@ -210,34 +263,21 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     return provider, status
 
 def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
-    """স্ক্যান রেজাল্ট থেকে সেরা ৫টি সাজেশন বড় করে দেখায়।"""
     if not results:
         return
-    
     st.markdown("### 🏆 টপ ৫ ট্রেডিং সাজেশন")
-    st.caption("আপনার স্ক্যান করা সিম্বলগুলোর মধ্যে সবচেয়ে ভালো সিগন্যালগুলো নিচে দেওয়া হলো:")
-    
-    top_5 = results[:5] # যেহেতু sort_results আগে থেকেই সাজানো থাকে
-    
+    top_5 = results[:5] 
     for r in top_5:
         card_class = "top-card"
         if r.signal == SIGNAL_SELL: card_class += " sell"
         elif r.signal == SIGNAL_NEUTRAL: card_class += " neutral"
-        
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
         color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
-        
         html = f"""
         <div class="{card_class}">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div>
-                    <h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4>
-                    <span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span>
-                </div>
-                <div style="text-align: right;">
-                    <h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4>
-                    <span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span>
-                </div>
+                <div><h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4><span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span></div>
+                <div style="text-align: right;"><h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4><span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span></div>
             </div>
         </div>
         """
@@ -247,33 +287,17 @@ def render_scan(scan: Optional[ScanState]) -> None:
     if scan is None:
         st.info(t("start_hint"))
         return
-
-    # টপ ৫ সাজেশন দেখানো
     render_top_suggestions(scan.results)
     st.divider()
-
     st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
-    st.caption(
-        f"{_market_label(scan.market)} • {scan.timeframe} • "
-        + t("scan_done", n=len(scan.results), seconds=f"{scan.seconds:.1f}")
-    )
-
     if scan.results:
         counts = {sig: sum(1 for r in scan.results if r.signal == sig) for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
         columns = st.columns(3)
         for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
-
         st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
-        with st.expander(t("how_it_works")):
-            st.write(t("how_it_works_body"))
     else:
         st.warning(t("no_results"))
-
-    if scan.errors:
-        with st.expander(f"{t('errors_title')} ({len(scan.errors)})"):
-            for key, params in scan.errors:
-                st.write(f"• {t(key, **params)}")
 
 def _escape_for_markdown(text: str) -> str:
     return text.replace("$", "\\$")
@@ -281,6 +305,12 @@ def _escape_for_markdown(text: str) -> str:
 def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str]) -> bool:
     st.divider()
     st.subheader(t("ai_section_title"))
+    
+    # প্রিমিয়াম চেক (সিমুলেটেড)
+    if not st.session_state.get("user_logged_in"):
+        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে সাইডবার থেকে লগইন করুন।")
+        return False
+
     if scan is None or not scan.results:
         st.info(t("ai_run_scan_first"))
         return False
@@ -293,6 +323,4 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
         with st.container(border=True):
             st.markdown(f"**{t('ai_result_title')}**")
             st.markdown(_escape_for_markdown(result.text))
-            st.caption(f"{provider_config(result.provider)['label']} • {result.model}")
-        st.caption(t("ai_disclaimer"))
-    return clicked
+    return clickedclicked
