@@ -12,7 +12,7 @@ import ui_components as ui
 from ai_analyzer import AIError, describe_ai_error, run_ai_analysis
 from analysis import analyze_all, sort_results
 from config import APP_ICON
-from data_fetcher import describe_error, fetch_many, fetch_ohlcv # fetch_ohlcv যোগ করা হয়েছে
+from data_fetcher import describe_error, fetch_many, fetch_ohlcv
 from secrets_manager import SecretsError
 from translations import get_lang, t
 
@@ -67,15 +67,14 @@ def run_ai(settings: ui.Settings, scan: ui.ScanState) -> None:
 def render_chart(symbol, market, timeframe):
     """আসল OHLCV ডেটা দিয়ে ক্যান্ডেলস্টিক চার্ট তৈরি করে।"""
     try:
-        # data_fetcher থেকে আসল ডেটা আনা হচ্ছে (এটি ক্যাশেড, তাই দ্রুত লোড হবে)
         df = fetch_ohlcv(symbol, market, timeframe)
         
         fig = go.Figure(data=[go.Candlestick(
             x=df.index,
             open=df['open'], high=df['high'],
             low=df['low'], close=df['close'],
-            increasing_line_color='#26a69a', # সবুজ ক্যান্ডেল
-            decreasing_line_color='#ef5350'  # লাল ক্যান্ডেল
+            increasing_line_color='#26a69a', 
+            decreasing_line_color='#ef5350'
         )])
         
         fig.update_layout(
@@ -83,9 +82,11 @@ def render_chart(symbol, market, timeframe):
             template="plotly_dark", 
             height=350, 
             margin=dict(l=0, r=0, t=40, b=0),
-            paper_bgcolor='rgba(0,0,0,0)',
-            plot_bgcolor='rgba(0,0,0,0)',
-            xaxis_rangeslider_visible=False # নিচের অপ্রয়োজনীয় স্লাইডার বন্ধ করা হলো
+            paper_bgcolor='#151a24', 
+            plot_bgcolor='#151a24',  
+            xaxis=dict(showgrid=False, zeroline=False),
+            yaxis=dict(showgrid=True, gridcolor='#2a3441', zeroline=False),
+            xaxis_rangeslider_visible=False
         )
         st.plotly_chart(fig, use_container_width=True)
     except Exception as e:
@@ -123,7 +124,6 @@ def main():
                 top_symbol = scan.results[0].symbol
                 render_chart(top_symbol, scan.market, scan.timeframe)
                 
-                # ট্রেড করার লিংক যোগ করা হলো
                 if scan.market == "crypto":
                     binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
                     st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
