@@ -47,19 +47,30 @@ DEFAULT_CRYPTO_SYMBOLS = [
     "THETAUSDT", "EGLDUSDT", "FLOWUSDT", "CHZUSDT", "CRVUSDT", "SNXUSDT", "COMPUSDT", "ZECUSDT", "DASHUSDT", "ETCUSDT"
 ]
 
-# ১০০টি জনপ্রিয় US স্টক
+# ১০০টি বিশ্বখ্যাত গ্লোবাল কোম্পানি (US, UK, Japan, Germany, China, India ইত্যাদি)
 DEFAULT_STOCK_SYMBOLS = [
-    "AAPL", "MSFT", "NVDA", "TSLA", "AMZN", "GOOGL", "META", "AMD", "NFLX", "JPM",
-    "V", "MA", "PG", "JNJ", "UNH", "HD", "BAC", "XOM", "PFE", "CSCO",
-    "DIS", "ADBE", "CRM", "INTC", "VZ", "T", "KO", "PEP", "WMT", "MCD",
-    "NKE", "ORCL", "QCOM", "TXN", "COST", "CVX", "MRK", "ABT", "LLY", "TMO",
-    "AVGO", "ACN", "LIN", "DHR", "ABBV", "NEE", "WFC", "PM", "UPS", "MS",
-    "GS", "BLK", "SPGI", "CAT", "DE", "BA", "GE", "RTX", "LMT", "HON",
-    "IBM", "NOW", "SNOW", "PLTR", "UBER", "LYFT", "ABNB", "SQ", "PYPL", "SHOP",
-    "COIN", "MSTR", "ZM", "DOCU", "TWLO", "ROKU", "SPOT", "PINS", "SNAP", "TTD"
+    # US Tech
+    "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "AVGO", "ORCL", "ADBE",
+    # US Finance & Healthcare
+    "JPM", "V", "MA", "BAC", "WFC", "JNJ", "UNH", "PFE", "MRK", "ABT",
+    # US Retail & Consumer
+    "WMT", "PG", "KO", "PEP", "COST", "MCD", "NKE", "HD", "DIS", "NFLX",
+    # UK (London Stock Exchange - .L)
+    "HSBA.L", "BP.L", "SHEL.L", "AZN.L", "GSK.L", "ULVR.L", "RIO.L", "BATS.L", "LLOY.L", "BARC.L",
+    # Japan (Tokyo Stock Exchange - .T)
+    "7203.T", "6758.T", "8306.T", "9984.T", "6861.T", "9432.T", "6098.T", "4063.T", "8035.T", "7974.T",
+    # Germany (XETRA - .DE)
+    "SAP.DE", "SIE.DE", "ALV.DE", "MRK.DE", "DTE.DE", "BAS.DE", "BMW.DE", "MBG.DE", "VOW3.DE", "BAYN.DE",
+    # China & Hong Kong (HKEX - .HK)
+    "0700.HK", "9988.HK", "0939.HK", "3690.HK", "2318.HK", "1810.HK", "0005.HK", "0388.HK", "1211.HK", "2020.HK",
+    # India (NSE - .NS)
+    "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "HINDUNILVR.NS", "SBIN.NS", "BHARTIARTL.NS", "ITC.NS", "LT.NS",
+    # Europe & Others
+    "MC.PA", "LVMH.PA", "OR.PA", "TTE.PA", "NESN.SW", "ROG.SW", "NOVN.SW", "UBSG.SW", "NOVO-B.CO", "MAERSK-B.CO",
+    # Canada & Australia
+    "SHOP.TO", "RY.TO", "TD.TO", "ENB.TO", "CNR.TO", "BHP.AX", "CBA.AX", "CSL.AX", "NAB.AX", "WBC.AX"
 ]
 
-# স্ক্যানের সীমা (১০০টি স্ক্যান করতে সময় লাগবে, তাই সতর্কতা থাকবে)
 MAX_SYMBOLS_PER_SCAN = 100
 
 # ---------------------------------------------------------------------------
