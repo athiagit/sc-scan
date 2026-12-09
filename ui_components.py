@@ -178,7 +178,6 @@ def render_auth_sidebar() -> bool:
             return True
         else:
             st.info("লগইন করলে প্রিমিয়াম ফিচার পাবেন।")
-            # গুগল লগইন সিমুলেশন
             if st.button("🔴 G | Sign in with Google"):
                 st.session_state["user_logged_in"] = True
                 st.rerun()
@@ -197,7 +196,6 @@ def render_watchlist_tab() -> None:
     if not watchlist:
         st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই। স্ক্যান রেজাল্ট থেকে সিম্বল যোগ করুন।")
         return
-    
     st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
     for i, symbol in enumerate(watchlist):
         col1, col2 = st.columns([4, 1])
@@ -273,16 +271,24 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
         return None, AIStatus(False, "ai_provider_unavailable", None, None)
     provider = providers[0]
     st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
+    
     st.text_input(t("ai_key_label"), type="password", placeholder=t("ai_key_placeholder"), help=t("ai_key_help"), autocomplete="off", key=user_key_state_name(provider))
+    
     key_url = provider_config(provider).get("key_url")
     if key_url:
         st.caption(f"[{t('ai_get_key_hint')}]({key_url})")
+        
     status = get_ai_status(provider)
-    if status.message_key:
-        if status.ready:
-            st.caption(t(status.message_key))
-        else:
-            st.warning(t(status.message_key))
+    
+    if not status.ready:
+        st.error(f"AI স্ট্যাটাস: {status.message_key}")
+        if status.message_key == "ai_key_missing":
+            st.warning("⚠️ আপনি API Key দেননি। অনুগ্রহ করে Google AI Studio থেকে একটি ফ্রি API Key নিয়ে উপরের বক্সে পেস্ট করুন।")
+        elif status.message_key == "ai_invalid_key":
+            st.error("❌ আপনার দেওয়া API Key-টি সঠিক নয় বা মেয়াদোত্তীর্ণ।")
+        elif status.message_key == "ai_quota_exceeded":
+            st.error("❌ আপনার ফ্রি কোটা শেষ হয়ে গেছে।")
+            
     return provider, status
 
 def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
@@ -297,7 +303,6 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
         color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
         
-        # ওয়াচলিস্টে যোগ করার বাটন
         col1, col2 = st.columns([4, 1])
         with col1:
             html = f"""
@@ -310,7 +315,7 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
             """
             st.markdown(html, unsafe_allow_html=True)
         with col2:
-            st.write("") # Spacing
+            st.write("") 
             if st.button("⭐", key=f"wl_{r.symbol}", help="ওয়াচলিস্টে যোগ করুন"):
                 add_to_watchlist(r.symbol)
                 st.rerun()
@@ -345,11 +350,16 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
     if scan is None or not scan.results:
         st.info(t("ai_run_scan_first"))
         return False
-    if not status.ready and status.message_key:
-        (st.info if status.message_key == "ai_key_missing" else st.warning)(t(status.message_key))
-    clicked = st.button(t("ai_analyzer_btn"), key="ai_btn", disabled=not status.ready)
+        
+    if not status.ready:
+        st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}")
+        st.info("💡 সমাধান: সাইডবারে আপনার সঠিক API Key দিন অথবা লগইন করুন।")
+        return False
+        
+    clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
+    
     if error_key:
-        st.error(t(error_key))
+        st.error(f"API Error: {t(error_key)}")
     if result is not None:
         with st.container(border=True):
             st.markdown(f"**{t('ai_result_title')}**")
