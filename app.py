@@ -85,9 +85,7 @@ def main():
     ui.inject_styles()
     ui.render_header()
     
-    # লগইন সাইডবার
     ui.render_auth_sidebar()
-    
     settings = ui.render_sidebar()
     
     tab_crypto, tab_stocks, tab_watchlist = st.tabs([t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট"])
@@ -119,7 +117,6 @@ def main():
             else:
                 ui.render_scan(None)
                 
-            # নতুন ফিচারগুলো (ফিয়ার ও পোর্টফোলিও)
             if scan:
                 ui.render_extra_features(scan)
 
