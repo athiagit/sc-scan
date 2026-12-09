@@ -4,22 +4,13 @@ config.py — central, non-secret constants for SC Scan.
 
 from __future__ import annotations
 
-# ---------------------------------------------------------------------------
-# App
-# ---------------------------------------------------------------------------
 APP_NAME = "SC Scan"
 APP_ICON = "📈"
 APP_VERSION = "0.1.0"
 REPO_URL = "https://github.com/athiagit/sc-scan"
 
-# ---------------------------------------------------------------------------
-# Language
-# ---------------------------------------------------------------------------
 DEFAULT_LANG = "bn"
-SUPPORTED_LANGS = {
-    "bn": "বাংলা",
-    "en": "English",
-}
+SUPPORTED_LANGS = {"bn": "বাংলা", "en": "English"}
 
 BENGALI_FONT_CSS = """
 <style>
@@ -30,52 +21,35 @@ BENGALI_FONT_CSS = """
 </style>
 """
 
-# ---------------------------------------------------------------------------
-# Markets
-# ---------------------------------------------------------------------------
 MARKET_CRYPTO = "crypto"
 MARKET_STOCKS = "stocks"
 MARKETS = (MARKET_CRYPTO, MARKET_STOCKS)
 DEFAULT_MARKET = MARKET_CRYPTO
 
-# ১০০টি জনপ্রিয় ক্রিপ্টো
 DEFAULT_CRYPTO_SYMBOLS = [
     "BTCUSDT", "ETHUSDT", "BNBUSDT", "SOLUSDT", "XRPUSDT", "ADAUSDT", "DOGEUSDT", "TRXUSDT", "AVAXUSDT", "LINKUSDT",
     "DOTUSDT", "MATICUSDT", "LTCUSDT", "SHIBUSDT", "UNIUSDT", "ATOMUSDT", "XLMUSDT", "BCHUSDT", "NEARUSDT", "APTUSDT",
     "FILUSDT", "LDOUSDT", "ARBUSDT", "OPUSDT", "IMXUSDT", "HBARUSDT", "INJUSDT", "SUIUSDT", "SEIUSDT", "TIAUSDT",
     "RNDRUSDT", "GRTUSDT", "FTMUSDT", "ALGOUSDT", "AAVEUSDT", "MKRUSDT", "SANDUSDT", "MANAUSDT", "AXSUSDT", "GALAUSDT",
-    "THETAUSDT", "EGLDUSDT", "FLOWUSDT", "CHZUSDT", "CRVUSDT", "SNXUSDT", "COMPUSDT", "ZECUSDT", "DASHUSDT", "ETCUSDT"
+    "THETAUSDT", "EGLDUSDT", "FLOWUSDT", "CHZUSDT", "CRVUSDT", "SNXUSDT", "COMPUSDT", "ZECUSDT", "DASHUSDT", "ETCUSDT",
+    "XMRUSDT", "NEOUSDT", "IOTAUSDT", "ZILUSDT", "QTUMUSDT", "WAVESUSDT", "ENJUSDT", "BATUSDT", "OMGUSDT", "KSMUSDT"
 ]
 
-# ১০০টি বিশ্বখ্যাত গ্লোবাল কোম্পানি (US, UK, Japan, Germany, China, India ইত্যাদি)
 DEFAULT_STOCK_SYMBOLS = [
-    # US Tech
     "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA", "AVGO", "ORCL", "ADBE",
-    # US Finance & Healthcare
-    "JPM", "V", "MA", "BAC", "WFC", "JNJ", "UNH", "PFE", "MRK", "ABT",
-    # US Retail & Consumer
+    "CRM", "AMD", "INTC", "QCOM", "TXN", "IBM", "NOW", "SNOW", "PLTR", "UBER",
+    "ABNB", "SQ", "PYPL", "SHOP", "COIN", "JPM", "V", "MA", "BAC", "WFC",
+    "JNJ", "UNH", "PFE", "MRK", "ABT", "LLY", "TMO", "DHR", "ABBV", "CVS",
+    "GS", "MS", "BLK", "SPGI", "AXP", "C", "SCHW", "GILD", "AMGN", "MDT",
     "WMT", "PG", "KO", "PEP", "COST", "MCD", "NKE", "HD", "DIS", "NFLX",
-    # UK (London Stock Exchange - .L)
+    "T", "VZ", "TMUS", "CMCSA", "XOM", "CVX", "COP", "SLB", "EOG", "PSX",
     "HSBA.L", "BP.L", "SHEL.L", "AZN.L", "GSK.L", "ULVR.L", "RIO.L", "BATS.L", "LLOY.L", "BARC.L",
-    # Japan (Tokyo Stock Exchange - .T)
     "7203.T", "6758.T", "8306.T", "9984.T", "6861.T", "9432.T", "6098.T", "4063.T", "8035.T", "7974.T",
-    # Germany (XETRA - .DE)
-    "SAP.DE", "SIE.DE", "ALV.DE", "MRK.DE", "DTE.DE", "BAS.DE", "BMW.DE", "MBG.DE", "VOW3.DE", "BAYN.DE",
-    # China & Hong Kong (HKEX - .HK)
-    "0700.HK", "9988.HK", "0939.HK", "3690.HK", "2318.HK", "1810.HK", "0005.HK", "0388.HK", "1211.HK", "2020.HK",
-    # India (NSE - .NS)
-    "RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "ICICIBANK.NS", "HINDUNILVR.NS", "SBIN.NS", "BHARTIARTL.NS", "ITC.NS", "LT.NS",
-    # Europe & Others
-    "MC.PA", "LVMH.PA", "OR.PA", "TTE.PA", "NESN.SW", "ROG.SW", "NOVN.SW", "UBSG.SW", "NOVO-B.CO", "MAERSK-B.CO",
-    # Canada & Australia
-    "SHOP.TO", "RY.TO", "TD.TO", "ENB.TO", "CNR.TO", "BHP.AX", "CBA.AX", "CSL.AX", "NAB.AX", "WBC.AX"
+    "SAP.DE", "SIE.DE", "ALV.DE", "MRK.DE", "DTE.DE", "0700.HK", "9988.HK", "0939.HK", "3690.HK", "2318.HK"
 ]
 
 MAX_SYMBOLS_PER_SCAN = 100
 
-# ---------------------------------------------------------------------------
-# Timeframes
-# ---------------------------------------------------------------------------
 CRYPTO_TIMEFRAMES = ["15m", "1h", "4h", "1d"]
 STOCK_TIMEFRAMES = ["15m", "1h", "1d"]
 DEFAULT_TIMEFRAME = "1h"
@@ -86,13 +60,7 @@ YF_TIMEFRAME_MAP = {
     "1d": {"interval": "1d", "period": "1y"},
 }
 
-# ---------------------------------------------------------------------------
-# Data providers
-# ---------------------------------------------------------------------------
-BINANCE_BASE_URLS = [
-    "https://data-api.binance.vision",
-    "https://api.binance.com",
-]
+BINANCE_BASE_URLS = ["https://data-api.binance.vision", "https://api.binance.com"]
 BINANCE_KLINES_PATH = "/api/v3/klines"
 BINANCE_KLINES_LIMIT = 500
 
@@ -101,9 +69,6 @@ REQUEST_MAX_RETRIES = 2
 CACHE_TTL_SECONDS = 120
 MIN_CANDLES = 60
 
-# ---------------------------------------------------------------------------
-# Indicator parameters
-# ---------------------------------------------------------------------------
 RSI_PERIOD = 14
 RSI_OVERSOLD = 30
 RSI_OVERBOUGHT = 70
@@ -113,9 +78,6 @@ MACD_SIGNAL = 9
 SMA_FAST = 20
 SMA_SLOW = 50
 
-# ---------------------------------------------------------------------------
-# Signals & Scoring
-# ---------------------------------------------------------------------------
 SIGNAL_BUY = "buy"
 SIGNAL_SELL = "sell"
 SIGNAL_NEUTRAL = "neutral"
@@ -127,15 +89,12 @@ SIGNAL_BUY_THRESHOLD = 3
 SIGNAL_SELL_THRESHOLD = -3
 MACD_CROSS_LOOKBACK = 3
 
-# ---------------------------------------------------------------------------
-# AI Analyzer
-# ---------------------------------------------------------------------------
 AI_DEFAULT_PROVIDER = "gemini"
 AI_PROVIDERS = {
     "gemini": {
         "label": "Google Gemini",
         "enabled": True,
-        "default_model": "gemini-2.5-flash",
+        "default_model": "gemini-1.5-flash", # <--- মডেল চেঞ্জ করা হলো
         "secret_name": "GEMINI_API_KEY",
         "env_var": "GEMINI_API_KEY",
         "key_url": "https://aistudio.google.com/app/apikey",
