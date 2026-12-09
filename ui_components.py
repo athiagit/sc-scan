@@ -1,20 +1,5 @@
 """
 ui_components.py — everything the user sees. No data fetching, no AI calls.
-
-app.py wires things together:
-    settings = render_sidebar()            # returns what the user chose
-    render_scan(scan_state)                # table + summary (or a start hint)
-    clicked  = render_ai_panel(...)        # shows the panel, returns True on click
-
-Design rules
-------------
-- Every visible string goes through `t()`, so changing the language only
-  re-renders text. Widget KEYS never depend on the language, so choices survive
-  a language switch.
-- Widgets whose options depend on the market (symbols, timeframe) get one key
-  per market, so switching markets can never leave an invalid selection behind.
-- Colours are semi-transparent, so they work in light and dark themes, and every
-  signal also carries an emoji (not colour alone).
 """
 
 from __future__ import annotations
@@ -54,13 +39,8 @@ from config import (
 from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
 
-# ----------------------------------------------------------------------------
-# Data passed between app.py and the UI
-# ----------------------------------------------------------------------------
 @dataclass(frozen=True)
 class Settings:
-    """What the user chose in the sidebar."""
-
     market: str
     timeframe: str
     symbols: Tuple[str, ...]
@@ -68,38 +48,26 @@ class Settings:
     provider: Optional[str]
     ai_status: AIStatus
 
-
 @dataclass
 class ScanState:
-    """Result of one scan. Stored in st.session_state, so it survives reruns
-    caused by language or API-key changes."""
-
     market: str
     timeframe: str
-    results: List[AnalysisResult]                 # already sorted (best buy first)
-    errors: List[Tuple[str, Dict[str, str]]]      # (translation_key, params)
-    skipped: List[str]                            # symbols dropped by the cap
+    results: List[AnalysisResult]
+    errors: List[Tuple[str, Dict[str, str]]]
+    skipped: List[str]
     requested: int
     seconds: float
-    finished_at: datetime                         # timezone-aware (UTC)
+    finished_at: datetime
 
-
-# ----------------------------------------------------------------------------
-# Small pure helpers (unit-tested)
-# ----------------------------------------------------------------------------
 _SPLIT_RE = re.compile(r"[,\s;]+")
 
-
 def parse_custom_symbols(text: str, limit: int = MAX_SYMBOLS_PER_SCAN * 2) -> List[str]:
-    """'btcusdt, ethusdt;sol' -> ['BTCUSDT', 'ETHUSDT', 'SOL'] (validated later)."""
     if not isinstance(text, str):
         return []
     tokens = [tok.strip().upper() for tok in _SPLIT_RE.split(text) if tok.strip()]
     return tokens[:limit]
 
-
 def merge_symbols(selected: Sequence[str], custom: Sequence[str]) -> Tuple[str, ...]:
-    """Selected + custom symbols, upper-cased, de-duplicated, order kept."""
     seen: List[str] = []
     for symbol in [*selected, *custom]:
         symbol = str(symbol).strip().upper()
@@ -107,9 +75,7 @@ def merge_symbols(selected: Sequence[str], custom: Sequence[str]) -> Tuple[str, 
             seen.append(symbol)
     return tuple(seen)
 
-
 def format_price(value: Optional[float]) -> str:
-    """Readable price for any magnitude (BTC 64,321.50 ... a coin at 0.00001234)."""
     if value is None or pd.isna(value):
         return "—"
     absolute = abs(value)
@@ -119,17 +85,13 @@ def format_price(value: Optional[float]) -> str:
         return f"{value:,.4f}"
     return f"{value:.8f}"
 
-
 def format_time(moment: datetime) -> str:
-    """Show the time in Bangladesh time (UTC+6); fall back to UTC if unavailable."""
     try:
         from zoneinfo import ZoneInfo
-
         local = moment.astimezone(ZoneInfo("Asia/Dhaka"))
         return local.strftime("%Y-%m-%d %H:%M") + " (UTC+6)"
-    except Exception:  # noqa: BLE001 — tz database missing (e.g. some Windows setups)
+    except Exception:
         return moment.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M") + " (UTC)"
-
 
 def _columns() -> Dict[str, str]:
     return {
@@ -144,12 +106,9 @@ def _columns() -> Dict[str, str]:
         "reasons": t("reasons"),
     }
 
-
 _SIGNAL_EMOJI = {SIGNAL_BUY: "🟢", SIGNAL_SELL: "🔴", SIGNAL_NEUTRAL: "⚪"}
 
-
 def build_results_frame(results: Sequence[AnalysisResult]) -> pd.DataFrame:
-    """One row per symbol; numeric columns stay numeric so sorting works."""
     c = _columns()
     rows = []
     for r in results:
@@ -171,8 +130,6 @@ def build_results_frame(results: Sequence[AnalysisResult]) -> pd.DataFrame:
         frame[c[key]] = pd.to_numeric(frame[c[key]], errors="coerce")
     return frame
 
-
-# Semi-transparent so they read well on both light and dark themes.
 _GREEN_BG = "background-color: rgba(34, 197, 94, 0.25)"
 _RED_BG = "background-color: rgba(239, 68, 68, 0.25)"
 _GRAY_BG = "background-color: rgba(148, 163, 184, 0.18)"
@@ -180,12 +137,10 @@ _GREEN_TEXT = "color: #16a34a"
 _RED_TEXT = "color: #dc2626"
 _SIGNAL_CSS = {SIGNAL_BUY: _GREEN_BG, SIGNAL_SELL: _RED_BG, SIGNAL_NEUTRAL: _GRAY_BG}
 
-
 def _sign_color(value) -> str:
     if value is None or pd.isna(value) or value == 0:
         return ""
     return _GREEN_TEXT if value > 0 else _RED_TEXT
-
 
 def _rsi_color(value) -> str:
     if value is None or pd.isna(value):
@@ -196,17 +151,12 @@ def _rsi_color(value) -> str:
         return _RED_BG
     return ""
 
-
 def _map_cells(styler, func: Callable, subset: List[str]):
-    # pandas >= 2.1 renamed Styler.applymap to Styler.map.
     mapper = getattr(styler, "map", None) or styler.applymap
     return mapper(func, subset=subset)
 
-
 def style_results_frame(frame: pd.DataFrame):
-    """Number formats + colour coding. Returns a pandas Styler for st.dataframe."""
     c = _columns()
-
     def signal_cells(row: pd.Series) -> List[str]:
         css = _SIGNAL_CSS[signal_from_score(int(row[c["score"]]))]
         return [css if name in (c["signal"], c["score"]) else "" for name in row.index]
@@ -226,43 +176,43 @@ def style_results_frame(frame: pd.DataFrame):
     styler = _map_cells(styler, _rsi_color, [c["rsi"]])
     return styler.apply(signal_cells, axis=1)
 
-
-# ----------------------------------------------------------------------------
-# Page-level pieces
-# ----------------------------------------------------------------------------
 def init_state() -> None:
-    """Set defaults BEFORE any widget is created (language drives every label)."""
     st.session_state.setdefault("lang", DEFAULT_LANG)
 
-
 def inject_styles() -> None:
-    """Bengali-friendly font. The CSS is a static string from config.py."""
+    """Bengali-friendly font + Custom Dark Theme."""
+    # ১. বাংলা ফন্ট লোড করা (আগের কোড)
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
-
+    
+    # ২. নতুন ডার্ক থিম CSS
+    st.markdown("""
+    <style>
+    /* মূল ব্যাকগ্রাউন্ড ডার্ক করা */
+    .stApp { background-color: #0b0e14; color: #e2e8f0; }
+    /* কার্ডের মতো বর্ডার */
+    div.css-1r6slb0, div.stTabs { background-color: #151a24; border-radius: 15px; padding: 15px; border: 1px solid #2a3441; }
+    /* বাটনের রঙ */
+    .stButton>button { background-color: #6366f1; color: white; border-radius: 10px; width: 100%; }
+    /* সাইডবারের রঙ */
+    [data-testid="stSidebar"] { background-color: #151a24; }
+    </style>
+    """, unsafe_allow_html=True)
 
 def render_header() -> None:
     st.title(f"{APP_ICON} {t('app_title')}")
     st.caption(t("app_tagline"))
     st.info(t("disclaimer"), icon="⚠️")
 
-
 def render_footer() -> None:
     st.divider()
     st.caption(f"{t('footer', version=APP_VERSION)} • [GitHub]({REPO_URL})")
 
-
-# ----------------------------------------------------------------------------
-# Sidebar
-# ----------------------------------------------------------------------------
 def _market_label(market: str) -> str:
     return t(f"market_{market}")
-
 
 def render_sidebar() -> Settings:
     with st.sidebar:
         st.header(t("settings"))
-
-        # Language: the widget key IS the session-state key read by translations.get_lang()
         st.radio(
             t("language"),
             options=list(SUPPORTED_LANGS),
@@ -271,10 +221,7 @@ def render_sidebar() -> Settings:
             horizontal=True,
         )
         st.divider()
-
-        market = st.selectbox(
-            t("market"), options=list(MARKETS), format_func=_market_label, key="market"
-        )
+        market = st.selectbox(t("market"), options=list(MARKETS), format_func=_market_label, key="market")
         timeframes = CRYPTO_TIMEFRAMES if market == MARKET_CRYPTO else STOCK_TIMEFRAMES
         timeframe = st.selectbox(
             t("timeframe"),
@@ -282,7 +229,6 @@ def render_sidebar() -> Settings:
             index=timeframes.index(DEFAULT_TIMEFRAME) if DEFAULT_TIMEFRAME in timeframes else 0,
             key=f"timeframe_{market}",
         )
-
         defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
         selected = st.multiselect(
             t("symbols"),
@@ -292,16 +238,9 @@ def render_sidebar() -> Settings:
             help=t("symbols_help", max=MAX_SYMBOLS_PER_SCAN),
             key=f"symbols_{market}",
         )
-        custom_text = st.text_input(
-            t("custom_symbol"),
-            help=t("custom_symbol_help"),
-            key=f"custom_{market}",
-        )
-        skip_open = st.checkbox(
-            t("skip_open_candle"), help=t("skip_open_candle_help"), key="skip_open_candle"
-        )
+        custom_text = st.text_input(t("custom_symbol"), help=t("custom_symbol_help"), key=f"custom_{market}")
+        skip_open = st.checkbox(t("skip_open_candle"), help=t("skip_open_candle_help"), key="skip_open_candle")
         symbols = merge_symbols(selected, parse_custom_symbols(custom_text))
-
         st.divider()
         provider, ai_status = _render_ai_settings()
 
@@ -314,11 +253,8 @@ def render_sidebar() -> Settings:
         ai_status=ai_status,
     )
 
-
 def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
-    """API key box + status. Must be called inside the sidebar context."""
     st.subheader(t("ai_section_title"))
-
     providers = enabled_providers()
     if not providers:
         status = AIStatus(False, "ai_provider_unavailable", None, None)
@@ -336,8 +272,6 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
         provider = providers[0]
         st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
 
-    # The key lives only in this session's memory (st.session_state). One box
-    # per provider, so a key typed for one provider is never sent to another.
     st.text_input(
         t("ai_key_label"),
         type="password",
@@ -350,7 +284,6 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     if key_url:
         st.caption(f"[{t('ai_get_key_hint')}]({key_url})")
 
-    # Status is computed AFTER the text box, so it reflects what was just typed.
     status = get_ai_status(provider)
     if status.message_key:
         if status.ready:
@@ -363,12 +296,7 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
             st.warning(t(status.message_key))
     return provider, status
 
-
-# ----------------------------------------------------------------------------
-# Results
-# ----------------------------------------------------------------------------
 def render_scan(scan: Optional[ScanState]) -> None:
-    """Summary, colour-coded table and per-symbol problems (or a start hint)."""
     if scan is None:
         st.info(t("start_hint"))
         return
@@ -385,16 +313,13 @@ def render_scan(scan: Optional[ScanState]) -> None:
         st.warning(t("symbols_limit_warning", max=MAX_SYMBOLS_PER_SCAN))
 
     if scan.results:
-        counts = {sig: sum(1 for r in scan.results if r.signal == sig)
-                  for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
+        counts = {sig: sum(1 for r in scan.results if r.signal == sig) for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
         columns = st.columns(3)
         for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
 
-        st.dataframe(
-            style_results_frame(build_results_frame(scan.results)),
-            hide_index=True,
-        )
+        st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
+        
         with st.expander(t("how_it_works")):
             st.write(t("how_it_works_body"))
     else:
@@ -405,22 +330,10 @@ def render_scan(scan: Optional[ScanState]) -> None:
             for key, params in scan.errors:
                 st.write(f"• {t(key, **params)}")
 
-
-# ----------------------------------------------------------------------------
-# AI panel
-# ----------------------------------------------------------------------------
 def _escape_for_markdown(text: str) -> str:
-    # Streamlit renders $...$ as LaTeX, which would garble prices like "$65,000".
     return text.replace("$", "\\$")
 
-
-def render_ai_panel(
-    scan: Optional[ScanState],
-    status: AIStatus,
-    result: Optional[AIAnalysis],
-    error_key: Optional[str],
-) -> bool:
-    """Show the AI section. Returns True when the user pressed the button."""
+def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str]) -> bool:
     st.divider()
     st.subheader(t("ai_section_title"))
 
