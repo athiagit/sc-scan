@@ -55,8 +55,11 @@ class AINoDataError(AIError):
 
 def describe_ai_error(exc: BaseException) -> Tuple[str, Dict[str, str]]:
     if isinstance(exc, (AIError, SecretsError)):
+        # যদি এরর মেসেজে ডিটেইল থাকে, তবে সেটি রিটার্ন করব
+        if isinstance(exc, AIError) and exc.detail:
+            return "error_generic", {"error_detail": exc.detail}
         return exc.translation_key, {}
-    return "error_generic", {}
+    return "error_generic", {"error_detail": str(exc)}
 
 class AIProvider(ABC):
     id: ClassVar[str]
@@ -89,36 +92,38 @@ class HTTPJSONProvider(AIProvider):
             try:
                 response = requests.post(spec.url, headers=spec.headers, json=spec.body, timeout=self.timeout)
             except requests.RequestException as exc:
-                raise AINetworkError(type(exc).__name__) from None
+                raise AINetworkError(f"Network error: {type(exc).__name__}") from None
+            
             status = response.status_code
             try:
                 data = response.json()
             except ValueError:
                 data = None
+                
             if status == 200:
                 if not isinstance(data, dict):
                     raise AIResponseError("unexpected response format")
                 return self.extract_text(data)
             
-            # ডিবাগিং এর জন্য আসল এরর মেসেজটি বের করা
-            err_msg = ""
+            # আসল এরর মেসেজটি বের করা
+            err_msg = "Unknown Error"
             if isinstance(data, dict) and "error" in data:
-                err_msg = str(data["error"].get("message", ""))
+                err_msg = str(data["error"].get("message", "No message"))
                 
             logger.warning("AI provider %s returned HTTP %s. Message: %s", self.id, status, err_msg)
             
             if self.is_invalid_key_response(status, data):
-                raise AIInvalidKeyError()
+                raise AIInvalidKeyError(f"Invalid API Key: {err_msg}")
             if status == 429:
-                raise AIRateLimitError()
+                raise AIRateLimitError(f"Rate limit: {err_msg}")
             if status >= 500:
-                last_error = AIError(f"provider error (HTTP {status})")
+                last_error = AIError(f"provider error (HTTP {status}): {err_msg}")
                 if attempt < AI_MAX_RETRIES:
                     _sleep(_RETRY_BACKOFF_SECONDS * (2**attempt))
                 continue
             
-            # এরর মেসেজে বিস্তারিত লেখা যোগ করা হলো যাতে বোঝা যায় কী সমস্যা
-            raise AIError(f"request rejected (HTTP {status}): {err_msg}")
+            # এরর মেসেজে বিস্তারিত লেখা যোগ করা হলো
+            raise AIError(f"HTTP {status}: {err_msg}")
             
         raise last_error or AIError("no response from provider")
 
@@ -171,7 +176,7 @@ def _enabled_provider_config(provider_id: str) -> Dict:
 
 def create_provider(provider_id: str, api_key: str) -> AIProvider:
     cfg = _enabled_provider_config(provider_id)
-    return PROVIDER_CLASSES[provider_id](api_key=api_key, model=cfg["default_model"])
+    return PROVIDER_CLASSES[provider_id](api_key=api_key.strip(), model=cfg["default_model"])
 
 def enabled_providers() -> List[str]:
     ids = []
@@ -260,7 +265,7 @@ def run_ai_analysis(results: Sequence[AnalysisResult], lang: str = "en", provide
     if not selected:
         raise AINoDataError("no valid symbols to analyze")
     system_prompt, user_prompt = build_prompt(selected, lang, market, timeframe)
-    provider = create_provider(provider_id, key.value)
+    provider = create_provider(provider_id, key.value.strip())
     text = provider.generate(system_prompt, user_prompt).strip()[:AI_MAX_RESPONSE_CHARS]
     record_call(key.source)
     return AIAnalysis(text=text, provider=provider_id, model=cfg["default_model"], symbols=tuple(r.symbol for r in selected), skipped=tuple(skipped), key_source=key.source)
