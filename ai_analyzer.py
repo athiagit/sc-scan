@@ -99,7 +99,14 @@ class HTTPJSONProvider(AIProvider):
                 if not isinstance(data, dict):
                     raise AIResponseError("unexpected response format")
                 return self.extract_text(data)
-            logger.warning("AI provider %s returned HTTP %s", self.id, status)
+            
+            # ডিবাগিং এর জন্য আসল এরর মেসেজটি বের করা
+            err_msg = ""
+            if isinstance(data, dict) and "error" in data:
+                err_msg = str(data["error"].get("message", ""))
+                
+            logger.warning("AI provider %s returned HTTP %s. Message: %s", self.id, status, err_msg)
+            
             if self.is_invalid_key_response(status, data):
                 raise AIInvalidKeyError()
             if status == 429:
@@ -109,7 +116,10 @@ class HTTPJSONProvider(AIProvider):
                 if attempt < AI_MAX_RETRIES:
                     _sleep(_RETRY_BACKOFF_SECONDS * (2**attempt))
                 continue
-            raise AIError(f"request rejected (HTTP {status})")
+            
+            # এরর মেসেজে বিস্তারিত লেখা যোগ করা হলো যাতে বোঝা যায় কী সমস্যা
+            raise AIError(f"request rejected (HTTP {status}): {err_msg}")
+            
         raise last_error or AIError("no response from provider")
 
 class GeminiProvider(HTTPJSONProvider):
