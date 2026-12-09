@@ -88,7 +88,7 @@ def main():
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
-    tab_crypto, tab_stocks, tab_watchlist = st.tabs([t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট"])
+    tab_crypto, tab_stocks, tab_watchlist = st.tabs([t("market_crypto"), t("market_stocks"), "⭐ ওয়াচলিস্ট"])
     
     with tab_crypto:
         if settings.market != "crypto":
@@ -161,7 +161,7 @@ def main():
                 st.rerun()
 
     with tab_watchlist:
-        st.info("⭐ ওয়াচলিস্ট ফিচারটি পরবর্তী আপডেটে আসছে।")
+        ui.render_watchlist_tab()
 
     ui.render_footer()
 
