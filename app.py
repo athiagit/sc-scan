@@ -24,6 +24,7 @@ st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide",
 SCAN_KEY = "scan"
 AI_RESULT_KEY = "ai_result"
 AI_ERROR_KEY = "ai_error_key"
+AI_ERROR_DETAIL_KEY = "ai_error_detail"
 
 def _collect_errors(data, analysis_errors):
     items = []
@@ -53,16 +54,19 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
     )
 
 def run_ai(settings: ui.Settings, scan: ui.ScanState) -> None:
-    result, error_key = None, None
+    result, error_key, error_detail = None, None, None
     try:
         with st.spinner(t("ai_analyzing")):
             result = run_ai_analysis(scan.results, lang=get_lang(), provider_id=settings.provider, market=scan.market, timeframe=scan.timeframe)
     except (AIError, SecretsError) as exc:
-        error_key, _ = describe_ai_error(exc)
+        error_key, params = describe_ai_error(exc)
+        error_detail = params.get("error_detail")
     except Exception as exc:
         error_key = "error_generic"
+        error_detail = str(exc)
     st.session_state[AI_RESULT_KEY] = result
     st.session_state[AI_ERROR_KEY] = error_key
+    st.session_state[AI_ERROR_DETAIL_KEY] = error_detail
 
 def render_chart(symbol, market, timeframe):
     try:
@@ -101,6 +105,7 @@ def main():
                     st.session_state[SCAN_KEY] = run_scan(settings)
                     st.session_state[AI_RESULT_KEY] = None
                     st.session_state[AI_ERROR_KEY] = None
+                    st.session_state[AI_ERROR_DETAIL_KEY] = None
 
             scan = st.session_state.get(SCAN_KEY)
             
@@ -120,7 +125,10 @@ def main():
             if scan:
                 ui.render_extra_features(scan)
 
-            ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
+            ai_clicked = ui.render_ai_panel(
+                scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), 
+                st.session_state.get(AI_ERROR_KEY), st.session_state.get(AI_ERROR_DETAIL_KEY)
+            )
             if ai_clicked and scan is not None and settings.provider:
                 run_ai(settings, scan)
                 st.rerun()
@@ -136,6 +144,7 @@ def main():
                     st.session_state[SCAN_KEY] = run_scan(settings)
                     st.session_state[AI_RESULT_KEY] = None
                     st.session_state[AI_ERROR_KEY] = None
+                    st.session_state[AI_ERROR_DETAIL_KEY] = None
 
             scan = st.session_state.get(SCAN_KEY)
             
@@ -155,7 +164,10 @@ def main():
             if scan:
                 ui.render_extra_features(scan)
 
-            ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
+            ai_clicked = ui.render_ai_panel(
+                scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), 
+                st.session_state.get(AI_ERROR_KEY), st.session_state.get(AI_ERROR_DETAIL_KEY)
+            )
             if ai_clicked and scan is not None and settings.provider:
                 run_ai(settings, scan)
                 st.rerun()
