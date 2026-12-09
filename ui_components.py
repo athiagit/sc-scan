@@ -1,5 +1,5 @@
 """
-ui_components.py — everything the user sees. No data fetching, no AI calls.
+ui_components.py — everything the user sees.
 """
 
 from __future__ import annotations
@@ -139,6 +139,7 @@ def style_results_frame(frame: pd.DataFrame):
 def init_state() -> None:
     st.session_state.setdefault("lang", DEFAULT_LANG)
     st.session_state.setdefault("user_logged_in", False)
+    st.session_state.setdefault("watchlist", [])
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -176,6 +177,12 @@ def render_auth_sidebar() -> bool:
                 st.rerun()
             return True
         else:
+            st.info("লগইন করলে প্রিমিয়াম ফিচার পাবেন।")
+            # গুগল লগইন সিমুলেশন
+            if st.button("🔴 G | Sign in with Google"):
+                st.session_state["user_logged_in"] = True
+                st.rerun()
+            st.caption("অথবা ইমেইল দিয়ে লগইন করুন")
             email = st.text_input("ইমেইল", key="login_email")
             password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
             if st.button("লগইন / সাইন-আপ"):
@@ -184,17 +191,33 @@ def render_auth_sidebar() -> bool:
                     st.rerun()
             return False
 
+def render_watchlist_tab() -> None:
+    st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
+    watchlist = st.session_state.get("watchlist", [])
+    if not watchlist:
+        st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই। স্ক্যান রেজাল্ট থেকে সিম্বল যোগ করুন।")
+        return
+    
+    st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
+    for i, symbol in enumerate(watchlist):
+        col1, col2 = st.columns([4, 1])
+        col1.write(f"**{symbol}**")
+        if col2.button("মুছুন", key=f"del_wl_{i}"):
+            st.session_state["watchlist"].remove(symbol)
+            st.rerun()
+
+def add_to_watchlist(symbol: str):
+    if symbol not in st.session_state["watchlist"]:
+        st.session_state["watchlist"].append(symbol)
+        st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+
 def render_extra_features(scan: Optional[ScanState]) -> None:
-    """ফিয়ার অ্যান্ড গ্রিডি (আসল API) এবং পোর্টফোলিও ক্যালকুলেটর + নিউজ"""
     st.divider()
     col1, col2 = st.columns(2)
     
     with col1:
         st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি")
         fng_value, fng_class = fetch_fear_and_greed()
-        color = "normal"
-        if fng_value > 70: color = "inverse"
-        
         st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - {fng_class}")
         st.progress(fng_value / 100)
         st.caption("ডেটা সোর্স: Alternative.me")
@@ -213,7 +236,6 @@ def render_extra_features(scan: Optional[ScanState]) -> None:
         else:
             st.info("ক্যালকুলেট করতে আগে স্ক্যান করুন।")
             
-    # নিউজ সেন্টিমেন্ট
     if scan and scan.results:
         st.markdown(f"### 📰 নিউজ সেন্টিমেন্ট ({scan.results[0].symbol})")
         sentiment, news_text = get_news_sentiment(scan.results[0].symbol)
@@ -274,15 +296,24 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
         elif r.signal == SIGNAL_NEUTRAL: card_class += " neutral"
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
         color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
-        html = f"""
-        <div class="{card_class}">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <div><h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4><span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span></div>
-                <div style="text-align: right;"><h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4><span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span></div>
+        
+        # ওয়াচলিস্টে যোগ করার বাটন
+        col1, col2 = st.columns([4, 1])
+        with col1:
+            html = f"""
+            <div class="{card_class}">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div><h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4><span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span></div>
+                    <div style="text-align: right;"><h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4><span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span></div>
+                </div>
             </div>
-        </div>
-        """
-        st.markdown(html, unsafe_allow_html=True)
+            """
+            st.markdown(html, unsafe_allow_html=True)
+        with col2:
+            st.write("") # Spacing
+            if st.button("⭐", key=f"wl_{r.symbol}", help="ওয়াচলিস্টে যোগ করুন"):
+                add_to_watchlist(r.symbol)
+                st.rerun()
 
 def render_scan(scan: Optional[ScanState]) -> None:
     if scan is None:
