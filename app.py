@@ -3,21 +3,23 @@ import logging
 import time
 from datetime import datetime, timezone
 from typing import Dict, List, Tuple
+
 import streamlit as st
+import plotly.graph_objects as go
+import pandas as pd
+
 import ui_components as ui
 from ai_analyzer import AIError, describe_ai_error, run_ai_analysis
 from analysis import analyze_all, sort_results
 from config import APP_ICON
-from data_fetcher import describe_error, fetch_many
+from data_fetcher import describe_error, fetch_many, fetch_ohlcv # fetch_ohlcv যোগ করা হয়েছে
 from secrets_manager import SecretsError
 from translations import get_lang, t
-import plotly.graph_objects as go
-import pandas as pd
 
 logger = logging.getLogger(__name__)
 
 ui.init_state()
-st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="expanded")
 
 SCAN_KEY = "scan"
 AI_RESULT_KEY = "ai_result"
@@ -62,23 +64,43 @@ def run_ai(settings: ui.Settings, scan: ui.ScanState) -> None:
     st.session_state[AI_RESULT_KEY] = result
     st.session_state[AI_ERROR_KEY] = error_key
 
-def render_chart(symbol, timeframe):
-    # Plotly ডেমো চার্ট
-    fig = go.Figure(data=[go.Candlestick(x=['Mon', 'Tue', 'Wed', 'Thu', 'Fri'],
-                    open=[100, 110, 105, 120, 115], high=[115, 115, 120, 125, 125],
-                    low=[95, 105, 100, 115, 110], close=[110, 105, 120, 115, 125])])
-    fig.update_layout(title=f"{symbol} ({timeframe})", template="plotly_dark", height=300, margin=dict(l=0, r=0, t=30, b=0))
-    st.plotly_chart(fig, use_container_width=True)
+def render_chart(symbol, market, timeframe):
+    """আসল OHLCV ডেটা দিয়ে ক্যান্ডেলস্টিক চার্ট তৈরি করে।"""
+    try:
+        # data_fetcher থেকে আসল ডেটা আনা হচ্ছে (এটি ক্যাশেড, তাই দ্রুত লোড হবে)
+        df = fetch_ohlcv(symbol, market, timeframe)
+        
+        fig = go.Figure(data=[go.Candlestick(
+            x=df.index,
+            open=df['open'], high=df['high'],
+            low=df['low'], close=df['close'],
+            increasing_line_color='#26a69a', # সবুজ ক্যান্ডেল
+            decreasing_line_color='#ef5350'  # লাল ক্যান্ডেল
+        )])
+        
+        fig.update_layout(
+            title=f"{symbol} ({timeframe})",
+            template="plotly_dark", 
+            height=350, 
+            margin=dict(l=0, r=0, t=40, b=0),
+            paper_bgcolor='rgba(0,0,0,0)',
+            plot_bgcolor='rgba(0,0,0,0)',
+            xaxis_rangeslider_visible=False # নিচের অপ্রয়োজনীয় স্লাইডার বন্ধ করা হলো
+        )
+        st.plotly_chart(fig, use_container_width=True)
+    except Exception as e:
+        st.error(f"চার্ট লোড করা যায়নি: {e}")
 
 def main():
     ui.inject_styles()
     ui.render_header()
     
-    # ট্যাব তৈরি করা (HTML মকআপের মতো)
-    tab1, tab2, tab3 = st.tabs([t("market_crypto"), t("market_stocks"), "Watchlist"])
+    tab_crypto, tab_stocks, tab_watchlist = st.tabs([
+        t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট (Watchlist)"
+    ])
     
-    with tab1:
-        settings = ui.render_sidebar() # সাইডবার শুধু ট্যাবের ভেতরে লোড হবে
+    with tab_crypto:
+        settings = ui.render_sidebar()
         
         if st.button(t("scan_btn"), type="primary", key="scan_btn_crypto"):
             if not settings.symbols:
@@ -90,13 +112,24 @@ def main():
 
         scan = st.session_state.get(SCAN_KEY)
         
-        # চার্ট দেখানো (যদি স্ক্যান করা থাকে)
         if scan and scan.results:
-            col1, col2 = st.columns([1, 2])
-            with col1:
+            col_table, col_chart = st.columns([1.1, 1])
+            
+            with col_table:
                 ui.render_scan(scan)
-            with col2:
-                render_chart(scan.results[0].symbol, scan.timeframe)
+                
+            with col_chart:
+                st.markdown("### 📊 লাইভ চার্ট")
+                top_symbol = scan.results[0].symbol
+                render_chart(top_symbol, scan.market, scan.timeframe)
+                
+                # ট্রেড করার লিংক যোগ করা হলো
+                if scan.market == "crypto":
+                    binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
+                    st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
+                else:
+                    yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
+                    st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
         else:
             ui.render_scan(None)
 
@@ -105,11 +138,12 @@ def main():
             run_ai(settings, scan)
             st.rerun()
 
-    with tab2:
-        st.info("ইউএস স্টক ফিচারটি পরবর্তী আপডেটে আসছে।")
-    with tab3:
-        st.info("ওয়াচলিস্ট ফিচারটি পরবর্তী আপডেটে আসছে।")
+    with tab_stocks:
+        st.info("💡 ইউএস স্টক (US Stocks) ফিচারটি পরবর্তী আপডেটে আসছে।")
+    with tab_watchlist:
+        st.info("⭐ ওয়াচলিস্ট (Watchlist) ফিচারটি পরবর্তী আপডেটে আসছে।")
 
     ui.render_footer()
 
-main()
+if __name__ == "__main__":
+    main()
