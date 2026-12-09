@@ -3,6 +3,7 @@ database.py — PostgreSQL database for Neon (Streamlit Cloud).
 """
 import streamlit as st
 import hashlib
+from sqlalchemy import text
 
 # Streamlit-এর st.connection ব্যবহার করে Neon-এর সাথে সংযোগ
 conn = st.connection("neon", type="sql")
@@ -11,15 +12,15 @@ def init_db():
     """ডেটাবেস এবং টেবিল তৈরি করে (যদি আগে থেকে না থাকে)।"""
     try:
         with conn.session as session:
-            session.execute("""
+            session.execute(text("""
                 CREATE TABLE IF NOT EXISTS users (
                     id SERIAL PRIMARY KEY,
                     email TEXT UNIQUE NOT NULL,
                     password_hash TEXT NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
-            """)
-            session.execute("""
+            """))
+            session.execute(text("""
                 CREATE TABLE IF NOT EXISTS watchlist (
                     id SERIAL PRIMARY KEY,
                     email TEXT NOT NULL,
@@ -27,7 +28,7 @@ def init_db():
                     UNIQUE(email, symbol),
                     FOREIGN KEY(email) REFERENCES users(email)
                 );
-            """)
+            """))
             session.commit()
     except Exception as e:
         st.error(f"ডেটাবেস ইনিশিয়ালাইজেশন এরর: {e}")
@@ -40,7 +41,7 @@ def register_user(email: str, password: str) -> bool:
     try:
         with conn.session as session:
             session.execute(
-                "INSERT INTO users (email, password_hash) VALUES (:email, :password_hash)",
+                text("INSERT INTO users (email, password_hash) VALUES (:email, :password_hash)"),
                 {"email": email, "password_hash": hash_password(password)}
             )
             session.commit()
@@ -70,7 +71,7 @@ def add_to_watchlist_db(email: str, symbol: str) -> bool:
     try:
         with conn.session as session:
             session.execute(
-                "INSERT INTO watchlist (email, symbol) VALUES (:email, :symbol)",
+                text("INSERT INTO watchlist (email, symbol) VALUES (:email, :symbol)"),
                 {"email": email, "symbol": symbol}
             )
             session.commit()
@@ -84,7 +85,7 @@ def remove_from_watchlist_db(email: str, symbol: str):
     try:
         with conn.session as session:
             session.execute(
-                "DELETE FROM watchlist WHERE email = :email AND symbol = :symbol",
+                text("DELETE FROM watchlist WHERE email = :email AND symbol = :symbol"),
                 {"email": email, "symbol": symbol}
             )
             session.commit()
