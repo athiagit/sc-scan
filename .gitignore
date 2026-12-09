@@ -1,0 +1,8 @@
+.streamlit/secrets.toml
+__pycache__/
+*.py[cod]
+.pytest_cache/
+venv/
+env/
+.DS_Store
+Thumbs.db
