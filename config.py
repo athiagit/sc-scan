@@ -94,8 +94,8 @@ AI_PROVIDERS = {
     "gemini": {
         "label": "Google Gemini",
         "enabled": True,
-        # মডেলটি পরিবর্তন করে gemini-2.5-flash করা হলো
-        "default_model": "gemini-2.5-flash",
+        # এরর মেসেজের পরামর্শ অনুযায়ী মডেল পরিবর্তন করা হলো
+        "default_model": "gemini-3.5-flash-lite",
         "secret_name": "GEMINI_API_KEY",
         "env_var": "GEMINI_API_KEY",
         "key_url": "https://aistudio.google.com/app/apikey",
