@@ -3,7 +3,6 @@ ui_components.py — everything the user sees.
 """
 
 from __future__ import annotations
-
 import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -23,6 +22,7 @@ from config import (
 from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
 from market_extras import fetch_fear_and_greed, get_news_sentiment
+import database as db
 
 @dataclass(frozen=True)
 class Settings:
@@ -137,9 +137,10 @@ def style_results_frame(frame: pd.DataFrame):
     return styler.apply(signal_cells, axis=1)
 
 def init_state() -> None:
+    db.init_db() # ডেটাবেস ইনিশিয়ালাইজ
     st.session_state.setdefault("lang", DEFAULT_LANG)
     st.session_state.setdefault("user_logged_in", False)
-    st.session_state.setdefault("watchlist", [])
+    st.session_state.setdefault("user_email", None)
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -171,43 +172,64 @@ def render_auth_sidebar() -> bool:
     with st.sidebar:
         st.markdown("### 👤 একাউন্ট")
         if st.session_state.get("user_logged_in"):
-            st.success("লগইন করা আছে")
+            st.success(f"লগইন: {st.session_state['user_email']}")
             if st.button("লগআউট"):
                 st.session_state["user_logged_in"] = False
+                st.session_state["user_email"] = None
                 st.rerun()
             return True
         else:
-            st.info("লগইন করলে প্রিমিয়াম ফিচার পাবেন।")
-            if st.button("🔴 G | Sign in with Google"):
-                st.session_state["user_logged_in"] = True
-                st.rerun()
-            st.caption("অথবা ইমেইল দিয়ে লগইন করুন")
-            email = st.text_input("ইমেইল", key="login_email")
-            password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
-            if st.button("লগইন / সাইন-আপ"):
-                if email and password:
-                    st.session_state["user_logged_in"] = True
-                    st.rerun()
+            tab1, tab2 = st.tabs(["লগইন", "সাইন-আপ"])
+            
+            with tab1:
+                email = st.text_input("ইমেইল", key="login_email")
+                password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
+                if st.button("লগইন"):
+                    if db.login_user(email, password):
+                        st.session_state["user_logged_in"] = True
+                        st.session_state["user_email"] = email.lower().strip()
+                        st.rerun()
+                    else:
+                        st.error("ভুল ইমেইল বা পাসওয়ার্ড!")
+                        
+            with tab2:
+                new_email = st.text_input("নতুন ইমেইল", key="reg_email")
+                new_pass = st.text_input("নতুন পাসওয়ার্ড", type="password", key="reg_pass")
+                if st.button("সাইন-আপ"):
+                    if db.register_user(new_email, new_pass):
+                        st.success("সাইন-আপ সফল! এখন লগইন করুন।")
+                    else:
+                        st.error("এই ইমেইলটি আগে থেকেই আছে!")
             return False
 
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
-    watchlist = st.session_state.get("watchlist", [])
+    if not st.session_state.get("user_logged_in"):
+        st.warning("ওয়াচলিস্ট দেখতে দয়া করে লগইন করুন।")
+        return
+    
+    # ডেটাবেস থেকে সর্বদা লাইভ ডেটা আনা হবে
+    watchlist = db.get_watchlist_db(st.session_state["user_email"])
     if not watchlist:
         st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই। স্ক্যান রেজাল্ট থেকে সিম্বল যোগ করুন।")
         return
+    
     st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
     for i, symbol in enumerate(watchlist):
         col1, col2 = st.columns([4, 1])
         col1.write(f"**{symbol}**")
         if col2.button("মুছুন", key=f"del_wl_{i}"):
-            st.session_state["watchlist"].remove(symbol)
+            db.remove_from_watchlist_db(st.session_state["user_email"], symbol)
             st.rerun()
 
 def add_to_watchlist(symbol: str):
-    if symbol not in st.session_state["watchlist"]:
-        st.session_state["watchlist"].append(symbol)
-        st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+    if st.session_state.get("user_logged_in"):
+        if db.add_to_watchlist_db(st.session_state["user_email"], symbol):
+            st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+        else:
+            st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
+    else:
+        st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে লগইন করুন।")
 
 def render_extra_features(scan: Optional[ScanState]) -> None:
     st.divider()
@@ -359,7 +381,6 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
     clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
     
     if error_key:
-        # এরর ডিটেইলসহ দেখানো হচ্ছে
         st.error(t(error_key, error_detail=error_detail))
         
     if result is not None:
