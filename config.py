@@ -83,24 +83,17 @@ YF_TIMEFRAME_MAP = {
 # Data providers
 # ---------------------------------------------------------------------------
 # Order matters: the first URL that works is used.
-# `data-api.binance.vision` serves PUBLIC market data only, and tends to work
-# where `api.binance.com` is geo-blocked (e.g. some US-hosted servers).
-# NOTE: verify this on the actual hosting platform before release.
 BINANCE_BASE_URLS = [
     "https://data-api.binance.vision",
     "https://api.binance.com",
 ]
 BINANCE_KLINES_PATH = "/api/v3/klines"
-BINANCE_KLINES_LIMIT = 500  # candles per request (Binance max is 1000)
+BINANCE_KLINES_LIMIT = 500
 
 REQUEST_TIMEOUT_SECONDS = 10
 REQUEST_MAX_RETRIES = 2
 
-# Streamlit @st.cache_data time-to-live (seconds).
 CACHE_TTL_SECONDS = 120
-
-# Minimum candles needed so the slowest indicator (MACD slow + signal / SMA
-# slow) produces a meaningful value.
 MIN_CANDLES = 60
 
 # ---------------------------------------------------------------------------
@@ -120,23 +113,22 @@ SMA_SLOW = 50
 # ---------------------------------------------------------------------------
 # Signals
 # ---------------------------------------------------------------------------
-# Language-neutral signal identifiers. analysis.py returns these; the UI turns
-# them into text with translations (key: "signal_<id>").
 SIGNAL_BUY = "buy"
 SIGNAL_SELL = "sell"
 SIGNAL_NEUTRAL = "neutral"
 
+# Point-based scoring (analysis.py). Each indicator votes +points / -points / 0.
+RSI_SCORE = 2
+MACD_SCORE = 2
+SMA_SCORE = 1
+
+SIGNAL_BUY_THRESHOLD = 3
+SIGNAL_SELL_THRESHOLD = -3
+MACD_CROSS_LOOKBACK = 3
+
 # ---------------------------------------------------------------------------
 # AI Analyzer (premium)
 # ---------------------------------------------------------------------------
-# ai_analyzer.py will look providers up here, so swapping the model later means
-# adding/enabling an entry and a small provider class — not rewriting the app.
-#
-# `secret_name` is the key looked up in st.secrets, and `env_var` is the
-# environment variable fallback. The key VALUE never lives in this file.
-#
-# TODO: check the provider's official model list before release; model names
-# change often. Disabled providers are placeholders for the planned swap.
 AI_DEFAULT_PROVIDER = "gemini"
 AI_PROVIDERS = {
     "gemini": {
@@ -145,31 +137,32 @@ AI_PROVIDERS = {
         "default_model": "gemini-2.5-flash",
         "secret_name": "GEMINI_API_KEY",
         "env_var": "GEMINI_API_KEY",
+        "key_url": "https://aistudio.google.com/app/apikey",
     },
     "openai": {
         "label": "OpenAI",
         "enabled": False,
-        "default_model": None,  # choose when the provider class is written
+        "default_model": None,
         "secret_name": "OPENAI_API_KEY",
         "env_var": "OPENAI_API_KEY",
     },
     "anthropic": {
         "label": "Anthropic Claude",
         "enabled": False,
-        "default_model": None,  # choose when the provider class is written
+        "default_model": None,
         "secret_name": "ANTHROPIC_API_KEY",
         "env_var": "ANTHROPIC_API_KEY",
     },
 }
 
 AI_REQUEST_TIMEOUT_SECONDS = 30
-
-# Abuse protection. When the hosted app uses the OWNER's key (from Streamlit
-# secrets), each session gets a small quota. A user who brings their own key
-# is not limited by us (None = unlimited).
 AI_MAX_CALLS_HOSTED_KEY = 5
 AI_MAX_CALLS_USER_KEY = None
-
-# Only compact numeric data is sent to the AI (never free text from outside),
-# which also limits prompt-injection risk.
 AI_MAX_SYMBOLS_PER_REQUEST = 10
+
+# Extra configuration for UI quotas and limits
+AI_QUOTA_LIMITED_SOURCES = ("secrets",)
+AI_MAX_OUTPUT_TOKENS = 1024
+AI_MAX_RESPONSE_CHARS = 4000
+AI_MAX_RETRIES = 2
+AI_TEMPERATURE = 0.3
