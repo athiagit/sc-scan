@@ -39,17 +39,12 @@ def _collect_errors(data, analysis_errors):
 
 def run_scan(settings: ui.Settings) -> ui.ScanState:
     started = time.monotonic()
-    # ১০০ সিম্বলের জন্য প্রোগ্রেস বার
     bar = st.progress(0.0, text=t("scanning"))
-    
     def on_progress(done, total):
         bar.progress(done / total if total else 1.0, text=f"স্ক্যান হচ্ছে... ({done}/{total})")
-        
     data = fetch_many(settings.symbols, settings.market, settings.timeframe, progress_callback=on_progress)
     bar.empty()
-    
     results, analysis_errors = analyze_all(data.frames, skip_last_candle=settings.skip_open_candle)
-    
     return ui.ScanState(
         market=settings.market, timeframe=settings.timeframe, results=sort_results(results),
         errors=_collect_errors(data, analysis_errors), skipped=list(data.skipped),
@@ -90,6 +85,9 @@ def main():
     ui.inject_styles()
     ui.render_header()
     
+    # লগইন সাইডবার
+    ui.render_auth_sidebar()
+    
     settings = ui.render_sidebar()
     
     tab_crypto, tab_stocks, tab_watchlist = st.tabs([t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট"])
@@ -120,6 +118,10 @@ def main():
                     st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
             else:
                 ui.render_scan(None)
+                
+            # নতুন ফিচারগুলো (ফিয়ার ও পোর্টফোলিও)
+            if scan:
+                ui.render_extra_features(scan)
 
             ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
             if ai_clicked and scan is not None and settings.provider:
@@ -152,6 +154,9 @@ def main():
                     st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
             else:
                 ui.render_scan(None)
+                
+            if scan:
+                ui.render_extra_features(scan)
 
             ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
             if ai_clicked and scan is not None and settings.provider:
