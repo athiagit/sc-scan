@@ -137,10 +137,8 @@ def style_results_frame(frame: pd.DataFrame):
     return styler.apply(signal_cells, axis=1)
 
 def init_state() -> None:
-    db.init_db() # ডেটাবেস ইনিশিয়ালাইজ
+    db.init_db()
     st.session_state.setdefault("lang", DEFAULT_LANG)
-    st.session_state.setdefault("user_logged_in", False)
-    st.session_state.setdefault("user_email", None)
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -171,45 +169,33 @@ def _market_label(market: str) -> str:
 def render_auth_sidebar() -> bool:
     with st.sidebar:
         st.markdown("### 👤 একাউন্ট")
-        if st.session_state.get("user_logged_in"):
-            st.success(f"লগইন: {st.session_state['user_email']}")
+        
+        # গুগল লগইন চেক
+        if not st.user.is_logged_in:
+            if st.button("🔴 G | Sign in with Google"):
+                st.login()
+                return False
+        else:
+            st.success(f"স্বাগতম, {st.user.name}!")
+            st.caption(f"ইমেইল: {st.user.email}")
+            
+            # ডেটাবেসে ইউজার না থাকলে অটো-রেজিস্টার হবে
+            if not db.login_user(st.user.email, "google_user_placeholder"):
+                db.register_user(st.user.email, "google_user_placeholder")
+                
             if st.button("লগআউট"):
-                st.session_state["user_logged_in"] = False
-                st.session_state["user_email"] = None
+                st.logout()
                 st.rerun()
             return True
-        else:
-            tab1, tab2 = st.tabs(["লগইন", "সাইন-আপ"])
-            
-            with tab1:
-                email = st.text_input("ইমেইল", key="login_email")
-                password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
-                if st.button("লগইন"):
-                    if db.login_user(email, password):
-                        st.session_state["user_logged_in"] = True
-                        st.session_state["user_email"] = email.lower().strip()
-                        st.rerun()
-                    else:
-                        st.error("ভুল ইমেইল বা পাসওয়ার্ড!")
-                        
-            with tab2:
-                new_email = st.text_input("নতুন ইমেইল", key="reg_email")
-                new_pass = st.text_input("নতুন পাসওয়ার্ড", type="password", key="reg_pass")
-                if st.button("সাইন-আপ"):
-                    if db.register_user(new_email, new_pass):
-                        st.success("সাইন-আপ সফল! এখন লগইন করুন।")
-                    else:
-                        st.error("এই ইমেইলটি আগে থেকেই আছে!")
-            return False
+    return False
 
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
-    if not st.session_state.get("user_logged_in"):
-        st.warning("ওয়াচলিস্ট দেখতে দয়া করে লগইন করুন।")
+    if not st.user.is_logged_in:
+        st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।")
         return
     
-    # ডেটাবেস থেকে সর্বদা লাইভ ডেটা আনা হবে
-    watchlist = db.get_watchlist_db(st.session_state["user_email"])
+    watchlist = db.get_watchlist_db(st.user.email)
     if not watchlist:
         st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই। স্ক্যান রেজাল্ট থেকে সিম্বল যোগ করুন।")
         return
@@ -219,17 +205,17 @@ def render_watchlist_tab() -> None:
         col1, col2 = st.columns([4, 1])
         col1.write(f"**{symbol}**")
         if col2.button("মুছুন", key=f"del_wl_{i}"):
-            db.remove_from_watchlist_db(st.session_state["user_email"], symbol)
+            db.remove_from_watchlist_db(st.user.email, symbol)
             st.rerun()
 
 def add_to_watchlist(symbol: str):
-    if st.session_state.get("user_logged_in"):
-        if db.add_to_watchlist_db(st.session_state["user_email"], symbol):
+    if st.user.is_logged_in:
+        if db.add_to_watchlist_db(st.user.email, symbol):
             st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
         else:
             st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
     else:
-        st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে লগইন করুন।")
+        st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
 
 def render_extra_features(scan: Optional[ScanState]) -> None:
     st.divider()
@@ -365,8 +351,8 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
     st.divider()
     st.subheader(t("ai_section_title"))
     
-    if not st.session_state.get("user_logged_in"):
-        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে সাইডবার থেকে লগইন করুন।")
+    if not st.user.is_logged_in:
+        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে সাইডবার থেকে গুগল দিয়ে লগইন করুন।")
         return False
 
     if scan is None or not scan.results:
