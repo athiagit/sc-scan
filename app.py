@@ -39,12 +39,17 @@ def _collect_errors(data, analysis_errors):
 
 def run_scan(settings: ui.Settings) -> ui.ScanState:
     started = time.monotonic()
+    # ১০০ সিম্বলের জন্য প্রোগ্রেস বার
     bar = st.progress(0.0, text=t("scanning"))
+    
     def on_progress(done, total):
-        bar.progress(done / total if total else 1.0, text=t("scanning"))
+        bar.progress(done / total if total else 1.0, text=f"স্ক্যান হচ্ছে... ({done}/{total})")
+        
     data = fetch_many(settings.symbols, settings.market, settings.timeframe, progress_callback=on_progress)
     bar.empty()
+    
     results, analysis_errors = analyze_all(data.frames, skip_last_candle=settings.skip_open_candle)
+    
     return ui.ScanState(
         market=settings.market, timeframe=settings.timeframe, results=sort_results(results),
         errors=_collect_errors(data, analysis_errors), skipped=list(data.skipped),
@@ -65,27 +70,16 @@ def run_ai(settings: ui.Settings, scan: ui.ScanState) -> None:
     st.session_state[AI_ERROR_KEY] = error_key
 
 def render_chart(symbol, market, timeframe):
-    """আসল OHLCV ডেটা দিয়ে ক্যান্ডেলস্টিক চার্ট তৈরি করে।"""
     try:
         df = fetch_ohlcv(symbol, market, timeframe)
-        
         fig = go.Figure(data=[go.Candlestick(
-            x=df.index,
-            open=df['open'], high=df['high'],
-            low=df['low'], close=df['close'],
-            increasing_line_color='#26a69a', 
-            decreasing_line_color='#ef5350'
+            x=df.index, open=df['open'], high=df['high'], low=df['low'], close=df['close'],
+            increasing_line_color='#26a69a', decreasing_line_color='#ef5350'
         )])
-        
         fig.update_layout(
-            title=f"{symbol} ({timeframe})",
-            template="plotly_dark", 
-            height=350, 
-            margin=dict(l=0, r=0, t=40, b=0),
-            paper_bgcolor='#151a24', 
-            plot_bgcolor='#151a24',  
-            xaxis=dict(showgrid=False, zeroline=False),
-            yaxis=dict(showgrid=True, gridcolor='#2a3441', zeroline=False),
+            title=f"{symbol} ({timeframe})", template="plotly_dark", height=350, 
+            margin=dict(l=0, r=0, t=40, b=0), paper_bgcolor='#151a24', plot_bgcolor='#151a24',
+            xaxis=dict(showgrid=False, zeroline=False), yaxis=dict(showgrid=True, gridcolor='#2a3441', zeroline=False),
             xaxis_rangeslider_visible=False
         )
         st.plotly_chart(fig, use_container_width=True)
@@ -96,52 +90,76 @@ def main():
     ui.inject_styles()
     ui.render_header()
     
-    tab_crypto, tab_stocks, tab_watchlist = st.tabs([
-        t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট (Watchlist)"
-    ])
+    settings = ui.render_sidebar()
+    
+    tab_crypto, tab_stocks, tab_watchlist = st.tabs([t("market_crypto"), t("market_stocks"), "ওয়াচলিস্ট"])
     
     with tab_crypto:
-        settings = ui.render_sidebar()
-        
-        if st.button(t("scan_btn"), type="primary", key="scan_btn_crypto"):
-            if not settings.symbols:
-                st.warning(t("no_symbols"))
-            else:
-                st.session_state[SCAN_KEY] = run_scan(settings)
-                st.session_state[AI_RESULT_KEY] = None
-                st.session_state[AI_ERROR_KEY] = None
+        if settings.market != "crypto":
+            st.info("সাইডবার থেকে 'ক্রিপ্টো (Binance)' সিলেক্ট করুন।")
+        else:
+            if st.button(t("scan_btn"), type="primary", key="scan_btn_crypto"):
+                if not settings.symbols:
+                    st.warning(t("no_symbols"))
+                else:
+                    st.session_state[SCAN_KEY] = run_scan(settings)
+                    st.session_state[AI_RESULT_KEY] = None
+                    st.session_state[AI_ERROR_KEY] = None
 
-        scan = st.session_state.get(SCAN_KEY)
-        
-        if scan and scan.results:
-            col_table, col_chart = st.columns([1.1, 1])
+            scan = st.session_state.get(SCAN_KEY)
             
-            with col_table:
-                ui.render_scan(scan)
-                
-            with col_chart:
-                st.markdown("### 📊 লাইভ চার্ট")
-                top_symbol = scan.results[0].symbol
-                render_chart(top_symbol, scan.market, scan.timeframe)
-                
-                if scan.market == "crypto":
+            if scan and scan.results:
+                col_table, col_chart = st.columns([1.1, 1])
+                with col_table:
+                    ui.render_scan(scan)
+                with col_chart:
+                    st.markdown("### 📊 লাইভ চার্ট (টপ সিম্বল)")
+                    top_symbol = scan.results[0].symbol
+                    render_chart(top_symbol, "crypto", scan.timeframe)
                     binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
                     st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
-                else:
-                    yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
-                    st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
-        else:
-            ui.render_scan(None)
+            else:
+                ui.render_scan(None)
 
-        ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
-        if ai_clicked and scan is not None and settings.provider:
-            run_ai(settings, scan)
-            st.rerun()
+            ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
+            if ai_clicked and scan is not None and settings.provider:
+                run_ai(settings, scan)
+                st.rerun()
 
     with tab_stocks:
-        st.info("💡 ইউএস স্টক (US Stocks) ফিচারটি পরবর্তী আপডেটে আসছে।")
+        if settings.market != "stocks":
+            st.info("সাইডবার থেকে 'মার্কিন স্টক (US Stocks)' সিলেক্ট করুন।")
+        else:
+            if st.button(t("scan_btn"), type="primary", key="scan_btn_stocks"):
+                if not settings.symbols:
+                    st.warning(t("no_symbols"))
+                else:
+                    st.session_state[SCAN_KEY] = run_scan(settings)
+                    st.session_state[AI_RESULT_KEY] = None
+                    st.session_state[AI_ERROR_KEY] = None
+
+            scan = st.session_state.get(SCAN_KEY)
+            
+            if scan and scan.results:
+                col_table, col_chart = st.columns([1.1, 1])
+                with col_table:
+                    ui.render_scan(scan)
+                with col_chart:
+                    st.markdown("### 📊 লাইভ চার্ট (টপ সিম্বল)")
+                    top_symbol = scan.results[0].symbol
+                    render_chart(top_symbol, "stocks", scan.timeframe)
+                    yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
+                    st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
+            else:
+                ui.render_scan(None)
+
+            ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY))
+            if ai_clicked and scan is not None and settings.provider:
+                run_ai(settings, scan)
+                st.rerun()
+
     with tab_watchlist:
-        st.info("⭐ ওয়াচলিস্ট (Watchlist) ফিচারটি পরবর্তী আপডেটে আসছে।")
+        st.info("⭐ ওয়াচলিস্ট ফিচারটি পরবর্তী আপডেটে আসছে।")
 
     ui.render_footer()
 
