@@ -22,6 +22,7 @@ from config import (
 )
 from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
+from market_extras import fetch_fear_and_greed, get_news_sentiment
 
 @dataclass(frozen=True)
 class Settings:
@@ -166,40 +167,37 @@ def _market_label(market: str) -> str:
     return t(f"market_{market}")
 
 def render_auth_sidebar() -> bool:
-    """সিমুলেটেড লগইন সিস্টেম (ডেটাবেস ছাড়া)"""
     with st.sidebar:
         st.markdown("### 👤 একাউন্ট")
         if st.session_state.get("user_logged_in"):
-            st.success("আপনি লগইন করেছেন (Premium Unlocked)")
+            st.success("লগইন করা আছে")
             if st.button("লগআউট"):
                 st.session_state["user_logged_in"] = False
                 st.rerun()
             return True
         else:
-            st.info("লগইন করলে প্রিমিয়াম ফিচার পাবেন।")
             email = st.text_input("ইমেইল", key="login_email")
             password = st.text_input("পাসওয়ার্ড", type="password", key="login_pass")
             if st.button("লগইন / সাইন-আপ"):
                 if email and password:
                     st.session_state["user_logged_in"] = True
-                    st.success("সফলভাবে লগইন হয়েছে!")
                     st.rerun()
-                else:
-                    st.error("ইমেইল এবং পাসওয়ার্ড দিন।")
             return False
 
 def render_extra_features(scan: Optional[ScanState]) -> None:
-    """ফিয়ার অ্যান্ড গ্রিডি এবং পোর্টফোলিও ক্যালকুলেটর"""
+    """ফিয়ার অ্যান্ড গ্রিডি (আসল API) এবং পোর্টফোলিও ক্যালকুলেটর + নিউজ"""
     st.divider()
     col1, col2 = st.columns(2)
     
     with col1:
         st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি")
-        # ডেমো ডেটা (ভবিষ্যতে API থেকে আসবে)
-        fng_value = 65 
-        st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - Greed", delta="গতকালের চেয়ে +2")
+        fng_value, fng_class = fetch_fear_and_greed()
+        color = "normal"
+        if fng_value > 70: color = "inverse"
+        
+        st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - {fng_class}")
         st.progress(fng_value / 100)
-        st.caption("ট্রেডাররা এখন লোভী (Greedy) মোডে আছে।")
+        st.caption("ডেটা সোর্স: Alternative.me")
 
     with col2:
         st.markdown("### 🧮 পোর্টফোলিও ক্যালকুলেটর")
@@ -210,11 +208,16 @@ def render_extra_features(scan: Optional[ScanState]) -> None:
             if price > 0:
                 quantity = budget / price
                 st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{quantity:.4f} {top_coin.symbol}** কিনতে পারবেন।")
-                st.caption(f"বর্তমান দাম: {format_price(price)}")
             else:
                 st.warning("দাম পাওয়া যায়নি।")
         else:
             st.info("ক্যালকুলেট করতে আগে স্ক্যান করুন।")
+            
+    # নিউজ সেন্টিমেন্ট
+    if scan and scan.results:
+        st.markdown(f"### 📰 নিউজ সেন্টিমেন্ট ({scan.results[0].symbol})")
+        sentiment, news_text = get_news_sentiment(scan.results[0].symbol)
+        st.info(f"**{sentiment}** - {news_text}")
 
 def render_sidebar() -> Settings:
     with st.sidebar:
@@ -256,8 +259,6 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     if status.message_key:
         if status.ready:
             st.caption(t(status.message_key))
-            if status.calls_left is not None:
-                st.caption(t("ai_quota_left", n=status.calls_left))
         else:
             st.warning(t(status.message_key))
     return provider, status
@@ -306,7 +307,6 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
     st.divider()
     st.subheader(t("ai_section_title"))
     
-    # প্রিমিয়াম চেক (সিমুলেটেড)
     if not st.session_state.get("user_logged_in"):
         st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে সাইডবার থেকে লগইন করুন।")
         return False
@@ -323,4 +323,5 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
         with st.container(border=True):
             st.markdown(f"**{t('ai_result_title')}**")
             st.markdown(_escape_for_markdown(result.text))
-    return clickedclicked
+        st.caption(t("ai_disclaimer"))
+    return clicked
