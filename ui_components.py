@@ -10,6 +10,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import streamlit as st
+from streamlit_extras.stylable_container import stylable_container
 
 from ai_analyzer import AIAnalysis, AIStatus, enabled_providers, get_ai_status
 from analysis import AnalysisResult, signal_from_score
@@ -151,27 +152,6 @@ def inject_styles() -> None:
     .top-card { background-color: #1e2532; padding: 15px; border-radius: 10px; border-left: 5px solid #10b981; margin-bottom: 10px; }
     .top-card.sell { border-left-color: #ef4444; }
     .top-card.neutral { border-left-color: #f59e0b; }
-    
-    /* গুগল সাইন-ইন বাটনের কাস্টম স্টাইল */
-    .google-btn {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        background-color: #ffffff;
-        color: #3c4043;
-        border: 1px solid #dadce0;
-        border-radius: 20px;
-        padding: 10px 20px;
-        font-size: 16px;
-        font-weight: 500;
-        text-decoration: none;
-        cursor: pointer;
-        width: 100%;
-        margin-bottom: 10px;
-        font-family: 'Roboto', sans-serif;
-    }
-    .google-btn:hover { background-color: #f8f9fa; }
-    .google-btn img { width: 24px; height: 24px; margin-right: 10px; }
     </style>
     """, unsafe_allow_html=True)
 
@@ -192,19 +172,41 @@ def render_auth_sidebar() -> bool:
         st.markdown("### 👤 একাউন্ট")
         
         if not st.user.is_logged_in:
-            # কাস্টম গুগল বাটন ডিজাইন
-            google_icon_url = "https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg"
-            st.markdown(
-                f'''
-                <a href="https://sc-scan.streamlit.app/oauth2callback" target="_self" class="google-btn">
-                    <img src="{google_icon_url}"> Continue with Google
-                </a>
-                ''', 
-                unsafe_allow_html=True
-            )
-            # (দৃষ্টি আকর্ষণ: স্ট্রিমলিটের আসল অথেনটিকেশনের জন্য নিচের লুকানো বাটনটি প্রয়োজন)
-            if st.button("Login via Google", key="hidden_google_login"):
-                st.login()
+            # কাস্টম গুগল বাটন CSS
+            with stylable_container(
+                key="google_btn_container",
+                css_styles="""
+                    button {
+                        background-color: white !important;
+                        color: #3c4043 !important;
+                        border: 1px solid #dadce0 !important;
+                        border-radius: 20px !important;
+                        font-weight: 500 !important;
+                        font-family: 'Roboto', sans-serif !important;
+                        width: 100% !important;
+                        display: flex !important;
+                        align-items: center !important;
+                        justify-content: center !important;
+                        padding: 10px !important;
+                    }
+                    button:hover {
+                        background-color: #f8f9fa !important;
+                        border-color: #d2e3fc !important;
+                    }
+                    button::before {
+                        content: "";
+                        background-image: url('https://upload.wikimedia.org/wikipedia/commons/5/53/Google_%22G%22_Logo.svg');
+                        background-size: contain;
+                        background-repeat: no-repeat;
+                        display: inline-block;
+                        width: 20px;
+                        height: 20px;
+                        margin-right: 10px;
+                    }
+                """,
+            ):
+                if st.button("Continue with Google", key="google_login_btn"):
+                    st.login()
             return False
         else:
             st.success(f"স্বাগতম, {st.user.name}!")
@@ -403,4 +405,4 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
             st.markdown(f"**{t('ai_result_title')}**")
             st.markdown(_escape_for_markdown(result.text))
         st.caption(t("ai_disclaimer"))
-    return clickedclicked
+    return clicked
