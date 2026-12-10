@@ -5,13 +5,12 @@ import streamlit as st
 import hashlib
 from sqlalchemy import text
 
-# Streamlit-এর st.connection ব্যবহার করে Neon-এর সাথে সংযোগ
 conn = st.connection("neon", type="sql")
 
 def init_db():
-    """ডেটাবেস এবং টেবিল তৈরি করে (যদি আগে থেকে না থাকে)।"""
     try:
         with conn.session as session:
+            # ইউজার টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS users (
                     id SERIAL PRIMARY KEY,
@@ -20,6 +19,7 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
+            # ওয়াচলিস্ট টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS watchlist (
                     id SERIAL PRIMARY KEY,
@@ -27,6 +27,24 @@ def init_db():
                     symbol TEXT NOT NULL,
                     UNIQUE(email, symbol),
                     FOREIGN KEY(email) REFERENCES users(email)
+                );
+            """))
+            # ট্রেডিং জার্নাল টেবিল (নতুন)
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS journal (
+                    id SERIAL PRIMARY KEY,
+                    email TEXT NOT NULL,
+                    symbol TEXT NOT NULL,
+                    trade_type TEXT NOT NULL,
+                    price REAL NOT NULL,
+                    notes TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """))
+            # নিউজলেটার সাবস্ক্রিপশন (নতুন)
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS newsletter (
+                    email TEXT PRIMARY KEY
                 );
             """))
             session.commit()
@@ -54,53 +72,65 @@ def login_user(email: str, password: str) -> bool:
     try:
         result = conn.query(
             "SELECT password_hash FROM users WHERE email = :email",
-            params={"email": email},
-            ttl=0
+            params={"email": email}, ttl=0
         )
         if not result.empty:
-            stored_hash = result.iloc[0]["password_hash"]
-            if stored_hash == hash_password(password):
-                return True
-    except Exception as e:
-        st.error(f"লগইন এরর: {e}")
+            return result.iloc[0]["password_hash"] == hash_password(password)
+    except Exception:
+        pass
     return False
 
 def add_to_watchlist_db(email: str, symbol: str) -> bool:
-    email = email.lower().strip()
-    symbol = symbol.upper()
+    email, symbol = email.lower().strip(), symbol.upper()
     try:
         with conn.session as session:
-            session.execute(
-                text("INSERT INTO watchlist (email, symbol) VALUES (:email, :symbol)"),
-                {"email": email, "symbol": symbol}
-            )
+            session.execute(text("INSERT INTO watchlist (email, symbol) VALUES (:email, :symbol)"), {"email": email, "symbol": symbol})
             session.commit()
         return True
     except Exception: 
         return False 
 
 def remove_from_watchlist_db(email: str, symbol: str):
-    email = email.lower().strip()
-    symbol = symbol.upper()
+    email, symbol = email.lower().strip(), symbol.upper()
+    try:
+        with conn.session as session:
+            session.execute(text("DELETE FROM watchlist WHERE email = :email AND symbol = :symbol"), {"email": email, "symbol": symbol})
+            session.commit()
+    except Exception:
+        pass
+
+def get_watchlist_db(email: str) -> list:
+    try:
+        result = conn.query("SELECT symbol FROM watchlist WHERE email = :email ORDER BY id DESC", params={"email": email.lower().strip()}, ttl=0)
+        return result["symbol"].tolist()
+    except Exception:
+        return []
+
+# --- নতুন ফাংশন: ট্রেডিং জার্নাল ---
+def add_journal_entry(email, symbol, trade_type, price, notes):
     try:
         with conn.session as session:
             session.execute(
-                text("DELETE FROM watchlist WHERE email = :email AND symbol = :symbol"),
-                {"email": email, "symbol": symbol}
+                text("INSERT INTO journal (email, symbol, trade_type, price, notes) VALUES (:email, :symbol, :trade_type, :price, :notes)"),
+                {"email": email, "symbol": symbol.upper(), "trade_type": trade_type, "price": price, "notes": notes}
             )
             session.commit()
-    except Exception as e:
-        st.error(f"মুছে ফেলার সময় এরর: {e}")
+        return True
+    except Exception:
+        return False
 
-def get_watchlist_db(email: str) -> list:
-    email = email.lower().strip()
+def get_journal_entries(email):
     try:
-        result = conn.query(
-            "SELECT symbol FROM watchlist WHERE email = :email ORDER BY id DESC",
-            params={"email": email},
-            ttl=0
-        )
-        return result["symbol"].tolist()
-    except Exception as e:
-        st.error(f"ওয়াচলিস্ট লোড করতে এরর: {e}")
+        return conn.query("SELECT * FROM journal WHERE email = :email ORDER BY created_at DESC", params={"email": email.lower().strip()}, ttl=0)
+    except Exception:
         return []
+
+# --- নতুন ফাংশন: নিউজলেটার ---
+def subscribe_newsletter(email):
+    try:
+        with conn.session as session:
+            session.execute(text("INSERT INTO newsletter (email) VALUES (:email) ON CONFLICT DO NOTHING"), {"email": email.lower().strip()})
+            session.commit()
+        return True
+    except Exception:
+        return FalseFalse
