@@ -381,7 +381,7 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
     st.subheader(t("ai_section_title"))
     
     if not st.user.is_logged_in:
-        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।")
+        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।")
         return False
 
     if scan is None or not scan.results:
@@ -389,7 +389,7 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
         return False
         
     if not status.ready:
-        st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}")
+        st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}")
         return False
         
     clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
