@@ -29,7 +29,7 @@ def init_db():
                     FOREIGN KEY(email) REFERENCES users(email)
                 );
             """))
-            # ট্রেডিং জার্নাল টেবিল (নতুন)
+            # ট্রেডিং জার্নাল টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS journal (
                     id SERIAL PRIMARY KEY,
@@ -41,7 +41,7 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # নিউজলেটার সাবস্ক্রিপশন (নতুন)
+            # নিউজলেটার সাবস্ক্রিপশন
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS newsletter (
                     email TEXT PRIMARY KEY
@@ -106,7 +106,6 @@ def get_watchlist_db(email: str) -> list:
     except Exception:
         return []
 
-# --- নতুন ফাংশন: ট্রেডিং জার্নাল ---
 def add_journal_entry(email, symbol, trade_type, price, notes):
     try:
         with conn.session as session:
@@ -125,7 +124,6 @@ def get_journal_entries(email):
     except Exception:
         return []
 
-# --- নতুন ফাংশন: নিউজলেটার ---
 def subscribe_newsletter(email):
     try:
         with conn.session as session:
