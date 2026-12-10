@@ -48,8 +48,7 @@ class ScanState:
 _SPLIT_RE = re.compile(r"[,\s;]+")
 
 def parse_custom_symbols(text: str, limit: int = MAX_SYMBOLS_PER_SCAN * 2) -> List[str]:
-    if not isinstance(text, str):
-        return []
+    if not isinstance(text, str): return []
     tokens = [tok.strip().upper() for tok in _SPLIT_RE.split(text) if tok.strip()]
     return tokens[:limit]
 
@@ -57,18 +56,14 @@ def merge_symbols(selected: Sequence[str], custom: Sequence[str]) -> Tuple[str, 
     seen: List[str] = []
     for symbol in [*selected, *custom]:
         symbol = str(symbol).strip().upper()
-        if symbol and symbol not in seen:
-            seen.append(symbol)
+        if symbol and symbol not in seen: seen.append(symbol)
     return tuple(seen)
 
 def format_price(value: Optional[float]) -> str:
-    if value is None or pd.isna(value):
-        return "—"
+    if value is None or pd.isna(value): return "—"
     absolute = abs(value)
-    if absolute >= 1000:
-        return f"{value:,.2f}"
-    if absolute >= 1:
-        return f"{value:,.4f}"
+    if absolute >= 1000: return f"{value:,.2f}"
+    if absolute >= 1: return f"{value:,.4f}"
     return f"{value:.8f}"
 
 def format_time(moment: datetime) -> str:
@@ -171,129 +166,118 @@ def _market_label(market: str) -> str:
 def render_auth_sidebar() -> bool:
     with st.sidebar:
         st.markdown("### 👤 একাউন্ট")
-        
         if not st.user.is_logged_in:
-            with stylable_container(
-                key="google_btn_container",
-                css_styles="""
-                    button {
-                        background-color: white !important;
-                        color: #3c4043 !important;
-                        border: 1px solid #dadce0 !important;
-                        border-radius: 20px !important;
-                        font-weight: 500 !important;
-                        font-family: 'Roboto', sans-serif !important;
-                        width: 100% !important;
-                        padding: 10px !important;
-                    }
-                """,
-            ):
-                if st.button("Continue with Google", key="google_login_btn"):
-                    st.login()
+            with stylable_container(key="google_btn_container", css_styles="""
+                    button { background-color: white !important; color: #3c4043 !important; border: 1px solid #dadce0 !important; border-radius: 20px !important; font-weight: 500 !important; width: 100% !important; padding: 10px !important; }
+                """):
+                if st.button("Continue with Google", key="google_login_btn"): st.login()
             return False
         else:
             st.success(f"স্বাগতম, {st.user.name}!")
             st.caption(f"ইমেইল: {st.user.email}")
-            
-            if not db.login_user(st.user.email, "google_user_placeholder"):
-                db.register_user(st.user.email, "google_user_placeholder")
-                
-            if st.button("লগআউট"):
-                st.logout()
-                st.rerun()
+            if not db.login_user(st.user.email, "google_user_placeholder"): db.register_user(st.user.email, "google_user_placeholder")
+            if st.button("লগআউট"): st.logout(); st.rerun()
             return True
 
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
-    if not st.user.is_logged_in:
-        st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।")
-        return
-    
+    if not st.user.is_logged_in: st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।"); return
     watchlist = db.get_watchlist_db(st.user.email)
-    if not watchlist:
-        st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।")
-        return
-    
+    if not watchlist: st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।"); return
     st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
     for i, symbol in enumerate(watchlist):
         col1, col2 = st.columns([4, 1])
         col1.write(f"**{symbol}**")
-        if col2.button("মুছুন", key=f"del_wl_{i}"):
-            db.remove_from_watchlist_db(st.user.email, symbol)
-            st.rerun()
+        if col2.button("মুছুন", key=f"del_wl_{i}"): db.remove_from_watchlist_db(st.user.email, symbol); st.rerun()
 
 def add_to_watchlist(symbol: str):
     if st.user.is_logged_in:
-        if db.add_to_watchlist_db(st.user.email, symbol):
-            st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
-        else:
-            st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
-    else:
-        st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
+        if db.add_to_watchlist_db(st.user.email, symbol): st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+        else: st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
+    else: st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
 
 def render_journal_tab() -> None:
     st.markdown("### 📝 ট্রেডিং জার্নাল")
-    if not st.user.is_logged_in:
-        st.warning("ট্রেডিং জার্নাল ব্যবহার করতে দয়া করে লগইন করুন।")
-        return
-        
+    if not st.user.is_logged_in: st.warning("ট্রেডিং জার্নাল ব্যবহার করতে দয়া করে লগইন করুন।"); return
     with st.form("journal_form"):
         st.write("নতুন ট্রেড যোগ করুন:")
         col1, col2, col3 = st.columns(3)
-        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)", key="j_symbol")
+        symbol = col1.text_input("সিম্বল", key="j_symbol")
         trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="j_type")
         price = col3.number_input("দাম", min_value=0.0, step=1.0, key="j_price")
         notes = st.text_area("নোট (ঐচ্ছিক)")
         submitted = st.form_submit_button("সেভ করুন")
-        
         if submitted and symbol and price > 0:
-            if db.add_journal_entry(st.user.email, symbol, trade_type, price, notes):
-                st.success("জার্নালে সেভ হয়েছে!")
-            else:
-                st.error("সেভ করতে সমস্যা হয়েছে।")
-
+            if db.add_journal_entry(st.user.email, symbol, trade_type, price, notes): st.success("জার্নালে সেভ হয়েছে!")
+            else: st.error("সেভ করতে সমস্যা হয়েছে।")
     st.divider()
     st.write("আপনার পুরনো ট্রেডগুলো:")
     entries = db.get_journal_entries(st.user.email)
-    if not entries.empty:
-        st.dataframe(entries[["created_at", "symbol", "trade_type", "price", "notes"]], hide_index=True)
-    else:
-        st.info("কোনো ট্রেড সেভ করা নেই।")
+    if not entries.empty: st.dataframe(entries[["created_at", "symbol", "trade_type", "price", "notes"]], hide_index=True)
+    else: st.info("কোনো ট্রেড সেভ করা নেই।")
+
+def render_alerts_tab() -> None:
+    st.markdown("### 🔔 প্রাইস অ্যালার্ট")
+    if not st.user.is_logged_in: st.warning("প্রাইস অ্যালার্ট ব্যবহার করতে দয়া করে লগইন করুন।"); return
+    
+    with st.form("alert_form"):
+        st.write("নতুন অ্যালার্ট সেট করুন:")
+        col1, col2, col3 = st.columns(3)
+        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)", key="a_symbol")
+        condition = col2.selectbox("শর্ত", ["উপরে গেলে (>)" , "নিচে নামলে (<)"], key="a_cond")
+        target_price = col3.number_input("টার্গেট দাম", min_value=0.0, step=1.0, key="a_price")
+        submitted = st.form_submit_button("অ্যালার্ট সেভ করুন")
+        if submitted and symbol and target_price > 0:
+            cond_str = "above" if "উপরে" in condition else "below"
+            if db.add_alert(st.user.email, symbol, target_price, cond_str): st.success("অ্যালার্ট সেভ হয়েছে!")
+            else: st.error("সেভ করতে সমস্যা হয়েছে।")
+
+    st.divider()
+    st.write("আপনার সক্রিয় অ্যালার্টগুলো:")
+    alerts = db.get_alerts(st.user.email)
+    if not alerts.empty:
+        for index, row in alerts.iterrows():
+            col1, col2, col3, col4 = st.columns([2, 2, 1, 1])
+            col1.write(f"**{row['symbol']}**")
+            col2.write(f"{'উপরে' if row['condition'] == 'above' else 'নিচে'} → {row['target_price']}")
+            col3.write(f"অবস্থা: অপেক্ষমাণ")
+            if col4.button("মুছুন", key=f"del_alert_{row['id']}"): db.remove_alert(st.user.email, row['id']); st.rerun()
+    else: st.info("কোনো অ্যালার্ট সেট করা নেই।")
 
 def render_extra_features(scan: Optional[ScanState]) -> None:
     st.divider()
     col1, col2 = st.columns(2)
-    
     with col1:
         st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি")
         fng_value, fng_class = fetch_fear_and_greed()
         st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - {fng_class}")
         st.progress(fng_value / 100)
-
     with col2:
         st.markdown("### 🧮 পোর্টফোলিও ক্যালকুলেটর")
         budget = st.number_input("আপনার বাজেট (USDT):", min_value=1.0, value=100.0, step=10.0)
         if scan and scan.results:
             top_coin = scan.results[0]
-            price = top_coin.price
-            if price > 0:
-                quantity = budget / price
-                st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{quantity:.4f} {top_coin.symbol}** কিনতে পারবেন।")
-            
+            if top_coin.price > 0: st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{budget / top_coin.price:.4f} {top_coin.symbol}** কিনতে পারবেন।")
     if scan and scan.results:
         st.markdown(f"### 📰 নিউজ সেন্টিমেন্ট ({scan.results[0].symbol})")
         sentiment, news_text = get_news_sentiment(scan.results[0].symbol)
         st.info(f"**{sentiment}** - {news_text}")
-        
-    # নিউজলেটার সাবস্ক্রিপশন
     st.divider()
     st.markdown("### 📧 ডেইলি টপ পিকস সাবস্ক্রাইব করুন")
     if st.user.is_logged_in:
         if st.button("আমার ইমেইল সাবস্ক্রাইব করুন"):
-            if db.subscribe_newsletter(st.user.email):
-                st.success("সাবস্ক্রাইব সফল হয়েছে! প্রতিদিন সকালে টপ পিকস পাবেন।")
-    else:
-        st.info("সাবস্ক্রাইব করতে লগইন করুন।")
+            if db.subscribe_newsletter(st.user.email): st.success("সাবস্ক্রাইব সফল হয়েছে!")
+    else: st.info("সাবস্ক্রাইব করতে লগইন করুন।")
+
+def render_admin_panel() -> None:
+    if st.user.is_logged_in and st.user.email == "your_email@gmail.com": # আপনার ইমেইল দিন
+        st.sidebar.divider()
+        with st.sidebar.expander("🛠️ অ্যাডমিন প্যানেল"):
+            st.write("নিউজলেটার সাবস্ক্রাইবার:")
+            subs = db.get_all_subscribers()
+            if not subs.empty:
+                st.dataframe(subs, hide_index=True)
+            else: st.info("কোনো সাবস্ক্রাইবার নেই।")
 
 def render_sidebar() -> Settings:
     with st.sidebar:
@@ -303,45 +287,37 @@ def render_sidebar() -> Settings:
         market = st.selectbox(t("market"), options=list(MARKETS), format_func=_market_label, key="market")
         timeframes = CRYPTO_TIMEFRAMES if market == MARKET_CRYPTO else STOCK_TIMEFRAMES
         timeframe = st.selectbox(t("timeframe"), options=timeframes, index=timeframes.index(DEFAULT_TIMEFRAME) if DEFAULT_TIMEFRAME in timeframes else 0, key=f"timeframe_{market}")
-        
         defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
-        
-        if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"):
-            st.session_state[f"symbols_{market}"] = defaults
-            
+        if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"): st.session_state[f"symbols_{market}"] = defaults
         selected = st.multiselect(t("symbols"), options=defaults, max_selections=MAX_SYMBOLS_PER_SCAN, key=f"symbols_{market}")
         custom_text = st.text_input(t("custom_symbol"), key=f"custom_{market}")
         skip_open = st.checkbox(t("skip_open_candle"), key="skip_open_candle")
         symbols = merge_symbols(selected, parse_custom_symbols(custom_text))
         st.divider()
         provider, ai_status = _render_ai_settings()
+        render_admin_panel()
     return Settings(market=market, timeframe=timeframe, symbols=symbols, skip_open_candle=bool(skip_open), provider=provider, ai_status=ai_status)
 
 def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     st.subheader(t("ai_section_title"))
     providers = enabled_providers()
-    if not providers:
-        return None, AIStatus(False, "ai_provider_unavailable", None, None)
+    if not providers: return None, AIStatus(False, "ai_provider_unavailable", None, None)
     provider = providers[0]
     st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
     st.text_input(t("ai_key_label"), type="password", key=user_key_state_name(provider))
     status = get_ai_status(provider)
-    if not status.ready:
-        st.error(f"AI স্ট্যাটাস: {status.message_key}")
+    if not status.ready: st.error(f"AI স্ট্যাটাস: {status.message_key}")
     return provider, status
 
 def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
-    if not results:
-        return
+    if not results: return
     st.markdown("### 🏆 টপ ৫ ট্রেডিং সাজেশন")
-    top_5 = results[:5] 
-    for r in top_5:
+    for r in results[:5]:
         card_class = "top-card"
         if r.signal == SIGNAL_SELL: card_class += " sell"
         elif r.signal == SIGNAL_NEUTRAL: card_class += " neutral"
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
         color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
-        
         col1, col2 = st.columns([4, 1])
         with col1:
             html = f"""
@@ -355,14 +331,10 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
             st.markdown(html, unsafe_allow_html=True)
         with col2:
             st.write("") 
-            if st.button("⭐", key=f"wl_{r.symbol}"):
-                add_to_watchlist(r.symbol)
-                st.rerun()
+            if st.button("⭐", key=f"wl_{r.symbol}"): add_to_watchlist(r.symbol); st.rerun()
 
 def render_scan(scan: Optional[ScanState]) -> None:
-    if scan is None:
-        st.info(t("start_hint"))
-        return
+    if scan is None: st.info(t("start_hint")); return
     render_top_suggestions(scan.results)
     st.divider()
     st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
@@ -373,30 +345,16 @@ def render_scan(scan: Optional[ScanState]) -> None:
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
         st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
 
-def _escape_for_markdown(text: str) -> str:
-    return text.replace("$", "\\$")
+def _escape_for_markdown(text: str) -> str: return text.replace("$", "\\$")
 
 def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str], error_detail: Optional[str] = None) -> bool:
     st.divider()
     st.subheader(t("ai_section_title"))
-    
-    if not st.user.is_logged_in:
-        st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।")
-        return False
-
-    if scan is None or not scan.results:
-        st.info(t("ai_run_scan_first"))
-        return False
-        
-    if not status.ready:
-        st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}")
-        return False
-        
+    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।"); return False
+    if scan is None or not scan.results: st.info(t("ai_run_scan_first")); return False
+    if not status.ready: st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}"); return False
     clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
-    
-    if error_key:
-        st.error(t(error_key, error_detail=error_detail))
-        
+    if error_key: st.error(t(error_key, error_detail=error_detail))
     if result is not None:
         with st.container(border=True):
             st.markdown(f"**{t('ai_result_title')}**")
