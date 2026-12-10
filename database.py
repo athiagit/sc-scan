@@ -10,41 +10,34 @@ conn = st.connection("neon", type="sql")
 def init_db():
     try:
         with conn.session as session:
-            # ইউজার টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS users (
-                    id SERIAL PRIMARY KEY,
-                    email TEXT UNIQUE NOT NULL,
-                    password_hash TEXT NOT NULL,
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL,
+                    password_hash TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # ওয়াচলিস্ট টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS watchlist (
-                    id SERIAL PRIMARY KEY,
-                    email TEXT NOT NULL,
-                    symbol TEXT NOT NULL,
-                    UNIQUE(email, symbol),
-                    FOREIGN KEY(email) REFERENCES users(email)
+                    id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
+                    UNIQUE(email, symbol), FOREIGN KEY(email) REFERENCES users(email)
                 );
             """))
-            # ট্রেডিং জার্নাল টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS journal (
-                    id SERIAL PRIMARY KEY,
-                    email TEXT NOT NULL,
-                    symbol TEXT NOT NULL,
-                    trade_type TEXT NOT NULL,
-                    price REAL NOT NULL,
-                    notes TEXT,
+                    id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
+                    trade_type TEXT NOT NULL, price REAL NOT NULL, notes TEXT,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # নিউজলেটার সাবস্ক্রিপশন
             session.execute(text("""
-                CREATE TABLE IF NOT EXISTS newsletter (
-                    email TEXT PRIMARY KEY
+                CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY);
+            """))
+            # নতুন প্রাইস অ্যালার্ট টেবিল
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS alerts (
+                    id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
+                    target_price REAL NOT NULL, condition TEXT NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
             session.commit()
@@ -58,26 +51,17 @@ def register_user(email: str, password: str) -> bool:
     email = email.lower().strip()
     try:
         with conn.session as session:
-            session.execute(
-                text("INSERT INTO users (email, password_hash) VALUES (:email, :password_hash)"),
-                {"email": email, "password_hash": hash_password(password)}
-            )
+            session.execute(text("INSERT INTO users (email, password_hash) VALUES (:email, :password_hash)"), {"email": email, "password_hash": hash_password(password)})
             session.commit()
         return True
-    except Exception: 
-        return False
+    except Exception: return False
 
 def login_user(email: str, password: str) -> bool:
     email = email.lower().strip()
     try:
-        result = conn.query(
-            "SELECT password_hash FROM users WHERE email = :email",
-            params={"email": email}, ttl=0
-        )
-        if not result.empty:
-            return result.iloc[0]["password_hash"] == hash_password(password)
-    except Exception:
-        pass
+        result = conn.query("SELECT password_hash FROM users WHERE email = :email", params={"email": email}, ttl=0)
+        if not result.empty: return result.iloc[0]["password_hash"] == hash_password(password)
+    except Exception: pass
     return False
 
 def add_to_watchlist_db(email: str, symbol: str) -> bool:
@@ -87,8 +71,7 @@ def add_to_watchlist_db(email: str, symbol: str) -> bool:
             session.execute(text("INSERT INTO watchlist (email, symbol) VALUES (:email, :symbol)"), {"email": email, "symbol": symbol})
             session.commit()
         return True
-    except Exception: 
-        return False 
+    except Exception: return False 
 
 def remove_from_watchlist_db(email: str, symbol: str):
     email, symbol = email.lower().strip(), symbol.upper()
@@ -96,33 +79,26 @@ def remove_from_watchlist_db(email: str, symbol: str):
         with conn.session as session:
             session.execute(text("DELETE FROM watchlist WHERE email = :email AND symbol = :symbol"), {"email": email, "symbol": symbol})
             session.commit()
-    except Exception:
-        pass
+    except Exception: pass
 
 def get_watchlist_db(email: str) -> list:
     try:
         result = conn.query("SELECT symbol FROM watchlist WHERE email = :email ORDER BY id DESC", params={"email": email.lower().strip()}, ttl=0)
         return result["symbol"].tolist()
-    except Exception:
-        return []
+    except Exception: return []
 
 def add_journal_entry(email, symbol, trade_type, price, notes):
     try:
         with conn.session as session:
-            session.execute(
-                text("INSERT INTO journal (email, symbol, trade_type, price, notes) VALUES (:email, :symbol, :trade_type, :price, :notes)"),
-                {"email": email, "symbol": symbol.upper(), "trade_type": trade_type, "price": price, "notes": notes}
-            )
+            session.execute(text("INSERT INTO journal (email, symbol, trade_type, price, notes) VALUES (:email, :symbol, :trade_type, :price, :notes)"), {"email": email, "symbol": symbol.upper(), "trade_type": trade_type, "price": price, "notes": notes})
             session.commit()
         return True
-    except Exception:
-        return False
+    except Exception: return False
 
 def get_journal_entries(email):
     try:
         return conn.query("SELECT * FROM journal WHERE email = :email ORDER BY created_at DESC", params={"email": email.lower().strip()}, ttl=0)
-    except Exception:
-        return []
+    except Exception: return []
 
 def subscribe_newsletter(email):
     try:
@@ -130,5 +106,31 @@ def subscribe_newsletter(email):
             session.execute(text("INSERT INTO newsletter (email) VALUES (:email) ON CONFLICT DO NOTHING"), {"email": email.lower().strip()})
             session.commit()
         return True
-    except Exception:
-        return FalseFalse
+    except Exception: return False
+
+# --- নতুন ফাংশন: প্রাইস অ্যালার্ট ---
+def add_alert(email, symbol, target_price, condition):
+    try:
+        with conn.session as session:
+            session.execute(text("INSERT INTO alerts (email, symbol, target_price, condition) VALUES (:email, :symbol, :target_price, :condition)"), {"email": email, "symbol": symbol.upper(), "target_price": target_price, "condition": condition})
+            session.commit()
+        return True
+    except Exception: return False
+
+def get_alerts(email):
+    try:
+        return conn.query("SELECT * FROM alerts WHERE email = :email ORDER BY created_at DESC", params={"email": email.lower().strip()}, ttl=0)
+    except Exception: return []
+
+def remove_alert(email, alert_id):
+    try:
+        with conn.session as session:
+            session.execute(text("DELETE FROM alerts WHERE email = :email AND id = :id"), {"email": email.lower().strip(), "id": alert_id})
+            session.commit()
+    except Exception: pass
+
+# --- নতুন ফাংশন: নিউজলেটার সাবস্ক্রাইবার দেখা ---
+def get_all_subscribers():
+    try:
+        return conn.query("SELECT email FROM newsletter ORDER BY email ASC", ttl=0)
+    except Exception: return []
