@@ -83,7 +83,7 @@ def render_chart(symbol, market, timeframe):
         )
         st.plotly_chart(fig, use_container_width=True)
     except Exception as e:
-        st.error(f"চার্ট লোড করা যায়নি: {e}")
+        st.error(f"চার্ট লোড করা যায়নি: {e}")
 
 def main():
     ui.inject_styles()
@@ -94,17 +94,18 @@ def main():
     
     # ট্যাব তৈরি
     tab_crypto, tab_stocks, tab_watchlist, tab_journal = st.tabs([
-        t("market_crypto"), t("market_stocks"), "⭐ ওয়াচলিস্ট", "📝 জার্নাল"
+        t("market_crypto"), t("market_stocks"), "⭐ ওয়াচলিস্ট", "📝 জার্নাল"
     ])
     
     def handle_scan(market_type):
+        # স্ক্যান লিমিট চেক (গেস্ট: ৫ বার)
         if not st.user.is_logged_in:
-            if st.session_state["guest_scans"] >= 1:
-                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ১টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে দয়া করে লগইন করুন।")
+            if st.session_state["guest_scans"] >= 5:
+                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে দয়া করে লগইন করুন।")
                 return
             else:
                 st.session_state["guest_scans"] += 1
-                st.info("💡 আপনি গেস্ট হিসেবে ১টি স্ক্যান করতে পারবেন। আনলিমিটেড স্ক্যানের জন্য লগইন করুন।")
+                st.info(f"💡 আপনি গেস্ট হিসেবে ৫টি স্ক্যান করতে পারবেন। বাকি আছে: {5 - st.session_state['guest_scans'] + 1} বার।")
 
         if st.button(t("scan_btn"), type="primary", key=f"scan_btn_{market_type}"):
             if not settings.symbols:
