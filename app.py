@@ -156,3 +156,14 @@ def main():
             st.info("সাইডবার থেকে 'মার্কিন স্টক (US Stocks)' সিলেক্ট করুন।")
         else:
             handle_scan("stocks")
+
+    with tab_watchlist:
+        ui.render_watchlist_tab()
+        
+    with tab_journal:
+        ui.render_journal_tab()
+
+    ui.render_footer()
+
+if __name__ == "__main__":
+    main()
