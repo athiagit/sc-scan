@@ -426,4 +426,14 @@ def _escape_for_markdown(text: str) -> str: return text.replace("$", "\\$")
 def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str], error_detail: Optional[str] = None) -> bool:
     st.divider()
     st.subheader(t("ai_section_title"))
-    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগই
+    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।"); return False
+    if scan is None or not scan.results: st.info(t("ai_run_scan_first")); return False
+    if not status.ready: st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}"); return False
+    clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
+    if error_key: st.error(t(error_key, error_detail=error_detail))
+    if result is not None:
+        with st.container(border=True):
+            st.markdown(f"**{t('ai_result_title')}**")
+            st.markdown(_escape_for_markdown(result.text))
+        st.caption(t("ai_disclaimer"))
+    return clicked
