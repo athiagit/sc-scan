@@ -32,12 +32,25 @@ def init_db():
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY);
             """))
-            # নতুন প্রাইস অ্যালার্ট টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS alerts (
                     id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
                     target_price REAL NOT NULL, condition TEXT NOT NULL,
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """))
+            # পেপার ট্রেডিং টেবিল (ডেমো ব্যালেন্সসহ)
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS paper_trades (
+                    id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
+                    trade_type TEXT NOT NULL, price REAL NOT NULL, quantity REAL NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                );
+            """))
+            # টেলিগ্রাম লিংক টেবিল (বটের জন্য)
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS telegram_links (
+                    chat_id TEXT PRIMARY KEY, email TEXT NOT NULL
                 );
             """))
             session.commit()
@@ -108,7 +121,6 @@ def subscribe_newsletter(email):
         return True
     except Exception: return False
 
-# --- নতুন ফাংশন: প্রাইস অ্যালার্ট ---
 def add_alert(email, symbol, target_price, condition):
     try:
         with conn.session as session:
@@ -129,8 +141,20 @@ def remove_alert(email, alert_id):
             session.commit()
     except Exception: pass
 
-# --- নতুন ফাংশন: নিউজলেটার সাবস্ক্রাইবার দেখা ---
 def get_all_subscribers():
     try:
         return conn.query("SELECT email FROM newsletter ORDER BY email ASC", ttl=0)
+    except Exception: return []
+
+def add_paper_trade(email, symbol, trade_type, price, quantity):
+    try:
+        with conn.session as session:
+            session.execute(text("INSERT INTO paper_trades (email, symbol, trade_type, price, quantity) VALUES (:email, :symbol, :trade_type, :price, :quantity)"), {"email": email, "symbol": symbol.upper(), "trade_type": trade_type, "price": price, "quantity": quantity})
+            session.commit()
+        return True
+    except Exception: return False
+
+def get_paper_trades(email):
+    try:
+        return conn.query("SELECT * FROM paper_trades WHERE email = :email ORDER BY created_at DESC", params={"email": email.lower().strip()}, ttl=0)
     except Exception: return []
