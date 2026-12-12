@@ -10,6 +10,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
 
 from ai_analyzer import AIAnalysis, AIStatus, enabled_providers, get_ai_status
@@ -179,6 +180,36 @@ def render_auth_sidebar() -> bool:
             if st.button("লগআউট"): st.logout(); st.rerun()
             return True
 
+def render_tradingview_chart(symbol: str):
+    """TradingView-এর আসল উইজেট চার্ট"""
+    tv_symbol = f"BINANCE:{symbol}" if "USDT" in symbol else symbol
+    
+    html_code = f"""
+    <!-- TradingView Widget BEGIN -->
+    <div class="tradingview-widget-container" style="height: 100%; width: 100%;">
+      <div id="tradingview_12345" style="height: 100%; width: 100%;"></div>
+      <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
+      <script type="text/javascript">
+      new TradingView.widget({{
+      "autosize": true,
+      "symbol": "{tv_symbol}",
+      "interval": "60",
+      "timezone": "Asia/Dhaka",
+      "theme": "dark",
+      "style": "1",
+      "locale": "en",
+      "toolbar_bg": "#151a24",
+      "enable_publishing": false,
+      "hide_side_toolbar": false,
+      "allow_symbol_change": true,
+      "container_id": "tradingview_12345"
+    }});
+      </script>
+    </div>
+    <!-- TradingView Widget END -->
+    """
+    components.html(html_code, height=450)
+
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
     if not st.user.is_logged_in: st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।"); return
@@ -219,7 +250,6 @@ def render_journal_tab() -> None:
 def render_alerts_tab() -> None:
     st.markdown("### 🔔 প্রাইস অ্যালার্ট")
     if not st.user.is_logged_in: st.warning("প্রাইস অ্যালার্ট ব্যবহার করতে দয়া করে লগইন করুন।"); return
-    
     with st.form("alert_form"):
         st.write("নতুন অ্যালার্ট সেট করুন:")
         col1, col2, col3 = st.columns(3)
@@ -231,7 +261,6 @@ def render_alerts_tab() -> None:
             cond_str = "above" if "উপরে" in condition else "below"
             if db.add_alert(st.user.email, symbol, target_price, cond_str): st.success("অ্যালার্ট সেভ হয়েছে!")
             else: st.error("সেভ করতে সমস্যা হয়েছে।")
-
     st.divider()
     st.write("আপনার সক্রিয় অ্যালার্টগুলো:")
     alerts = db.get_alerts(st.user.email)
@@ -243,6 +272,54 @@ def render_alerts_tab() -> None:
             col3.write(f"অবস্থা: অপেক্ষমাণ")
             if col4.button("মুছুন", key=f"del_alert_{row['id']}"): db.remove_alert(st.user.email, row['id']); st.rerun()
     else: st.info("কোনো অ্যালার্ট সেট করা নেই।")
+
+def render_paper_trading_tab() -> None:
+    st.markdown("### 🎯 পেপার ট্রেডিং (ডেমো)")
+    st.info("💡 এখানে আপনি ডেমো ট্রেড করতে পারবেন। এটি আসল টাকা নয়।")
+    if not st.user.is_logged_in: st.warning("পেপার ট্রেডিং ব্যবহার করতে দয়া করে লগইন করুন।"); return
+    
+    balance = 10000.0
+    
+    with st.form("paper_trade_form"):
+        st.write("নতুন ডেমো ট্রেড:")
+        col1, col2, col3 = st.columns(3)
+        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)", key="p_symbol")
+        trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="p_type")
+        price = col3.number_input("ট্রেড প্রাইস", min_value=0.0, step=1.0, key="p_price")
+        quantity = st.number_input("কতটুকু কিনতে/বেচতে চান (পরিমাণ)", min_value=0.0, step=0.1, key="p_qty")
+        submitted = st.form_submit_button("ট্রেড করুন")
+        
+        if submitted and symbol and price > 0 and quantity > 0:
+            total_cost = price * quantity
+            if total_cost > balance:
+                st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।")
+            else:
+                if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity):
+                    st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
+                else:
+                    st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
+
+    st.divider()
+    st.write("আপনার ডেমো ট্রেড হিস্ট্রি:")
+    trades = db.get_paper_trades(st.user.email)
+    if not trades.empty:
+        st.dataframe(trades[["created_at", "symbol", "trade_type", "price", "quantity"]], hide_index=True)
+    else:
+        st.info("কোনো ডেমো ট্রেড করা নেই।")
+
+def render_leaderboard() -> None:
+    """লিডারবোর্ড (ডেমো ডেটা)"""
+    st.markdown("### 🏆 টপ ট্রেডার লিডারবোর্ড")
+    st.info("💡 এই লিডারবোর্ডটি ডেমো ডেটার ওপর ভিত্তি করে তৈরি। ভবিষ্যতে আসল ট্রেডিং ডেটা যুক্ত হবে।")
+    
+    demo_leaders = [
+        {"Rank": 1, "Name": "Rahim", "Profit": "$1,250", "Win Rate": "78%"},
+        {"Rank": 2, "Name": "Karim", "Profit": "$980", "Win Rate": "65%"},
+        {"Rank": 3, "Name": "Sohan", "Profit": "$850", "Win Rate": "62%"},
+        {"Rank": 4, "Name": "Ayesha", "Profit": "$720", "Win Rate": "60%"},
+        {"Rank": 5, "Name": "Tanvir", "Profit": "$500", "Win Rate": "55%"},
+    ]
+    st.dataframe(pd.DataFrame(demo_leaders), hide_index=True)
 
 def render_extra_features(scan: Optional[ScanState]) -> None:
     st.divider()
@@ -275,8 +352,7 @@ def render_admin_panel() -> None:
         with st.sidebar.expander("🛠️ অ্যাডমিন প্যানেল"):
             st.write("নিউজলেটার সাবস্ক্রাইবার:")
             subs = db.get_all_subscribers()
-            if not subs.empty:
-                st.dataframe(subs, hide_index=True)
+            if not subs.empty: st.dataframe(subs, hide_index=True)
             else: st.info("কোনো সাবস্ক্রাইবার নেই।")
 
 def render_sidebar() -> Settings:
@@ -350,14 +426,4 @@ def _escape_for_markdown(text: str) -> str: return text.replace("$", "\\$")
 def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str], error_detail: Optional[str] = None) -> bool:
     st.divider()
     st.subheader(t("ai_section_title"))
-    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।"); return False
-    if scan is None or not scan.results: st.info(t("ai_run_scan_first")); return False
-    if not status.ready: st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}"); return False
-    clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
-    if error_key: st.error(t(error_key, error_detail=error_detail))
-    if result is not None:
-        with st.container(border=True):
-            st.markdown(f"**{t('ai_result_title')}**")
-            st.markdown(_escape_for_markdown(result.text))
-        st.caption(t("ai_disclaimer"))
-    return clicked
+    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগই
