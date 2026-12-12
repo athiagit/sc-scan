@@ -8,4 +8,4 @@ plotly>=5.18.0
 psycopg[binary]>=3.1.0
 sqlalchemy>=2.0.0
 streamlit-extras>=0.4.0
-google-genaigoogle-genai
+google-genai==1.75.0
