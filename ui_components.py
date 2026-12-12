@@ -12,6 +12,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
+from google import genai
 
 from ai_analyzer import AIAnalysis, AIStatus, enabled_providers, get_ai_status
 from analysis import AnalysisResult, signal_from_score
@@ -25,7 +26,6 @@ from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
 from market_extras import fetch_fear_and_greed, get_news_sentiment
 import database as db
-import google.generativeai as genai
 
 @dataclass(frozen=True)
 class Settings:
@@ -138,7 +138,6 @@ def init_state() -> None:
     db.init_db()
     st.session_state.setdefault("lang", DEFAULT_LANG)
     st.session_state.setdefault("guest_scans", 0)
-    # চ্যাটের মেসেজ সেভ করার জন্য
     st.session_state.setdefault("chat_messages", [])
 
 def inject_styles() -> None:
@@ -202,22 +201,16 @@ def render_tradingview_chart(symbol: str):
     components.html(html_code, height=450)
 
 def render_chat_tab() -> None:
-    """অ্যাপের ভেতরে অরন্যা চ্যাটবট"""
     st.markdown("### 🤖 অরন্যা - আপনার ট্রেডিং অ্যাসিস্ট্যান্ট")
-    
-    # চ্যাট হিস্ট্রি দেখানো
     for message in st.session_state["chat_messages"]:
         with st.chat_message(message["role"]):
             st.markdown(message["content"])
 
-    # নতুন মেসেজ নেওয়া
     if prompt := st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন..."):
-        # ইউজারের মেসেজ সেভ ও দেখানো
         st.session_state["chat_messages"].append({"role": "user", "content": prompt})
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        # জেমিনাই এপিআই চেক
         api_key = st.secrets.get("GEMINI_API_KEY", None) or st.session_state.get("GEMINI_API_KEY")
         
         with st.chat_message("assistant"):
@@ -226,10 +219,7 @@ def render_chat_tab() -> None:
                 return
             
             try:
-                genai.configure(api_key=api_key)
-                model = genai.GenerativeModel('gemini-3.5-flash-lite')
-                
-                # ইউজারের ইমেইল এবং ওয়াচলিস্ট কনটেক্সট দেওয়া
+                client = genai.Client(api_key=api_key)
                 user_email = st.user.email if st.user.is_logged_in else "Not Linked"
                 watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
                 
@@ -242,7 +232,10 @@ def render_chat_tab() -> None:
                 """
                 
                 with st.spinner("অরন্যা ভাবছে..."):
-                    response = model.generate_content(context_prompt)
+                    response = client.models.generate_content(
+                        model='gemini-3.5-flash-lite',
+                        contents=context_prompt,
+                    )
                     ai_reply = response.text
                     
                 st.markdown(ai_reply)
@@ -411,7 +404,6 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     if not providers: return None, AIStatus(False, "ai_provider_unavailable", None, None)
     provider = providers[0]
     st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
-    # এখানে API Key ইনপুট নেওয়া হচ্ছে
     st.text_input(t("ai_key_label"), type="password", key=user_key_state_name(provider))
     status = get_ai_status(provider)
     if not status.ready: st.error(f"AI স্ট্যাটাস: {status.message_key}")
@@ -468,4 +460,4 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
             st.markdown(f"**{t('ai_result_title')}**")
             st.markdown(_escape_for_markdown(result.text))
         st.caption(t("ai_disclaimer"))
-    return clickedclicked
+    return clicked
