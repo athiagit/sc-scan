@@ -209,11 +209,15 @@ def render_chat_tab() -> None:
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        api_key = st.secrets.get("GEMINI_API_KEY", None)
+        api_key = None
+        try:
+            api_key = st.secrets.get("GEMINI_API_KEY") or st.secrets["gemini"]["api_key"]
+        except Exception:
+            api_key = None
         
         with st.chat_message("assistant"):
             if not api_key:
-                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ GEMINI_API_KEY সেট করুন।")
+                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ [gemini] সেকশনে api_key সেট করুন।")
                 return
             
             try:
