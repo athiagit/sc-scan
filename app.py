@@ -14,7 +14,6 @@ from config import APP_ICON
 from data_fetcher import describe_error, fetch_many, fetch_ohlcv
 from translations import get_lang, t
 
-# এখানে কোনো ai_analyzer বা পুরনো এআই ফাংশন নেই
 logger = logging.getLogger(__name__)
 
 ui.init_state()
