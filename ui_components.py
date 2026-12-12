@@ -14,7 +14,6 @@ import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
 from google import genai
 
-from ai_analyzer import AIAnalysis, AIStatus, enabled_providers, get_ai_status
 from analysis import AnalysisResult, signal_from_score
 from config import (
     APP_ICON, APP_VERSION, BENGALI_FONT_CSS, CRYPTO_TIMEFRAMES, DEFAULT_CRYPTO_SYMBOLS,
@@ -22,7 +21,6 @@ from config import (
     MARKETS, MAX_SYMBOLS_PER_SCAN, REPO_URL, RSI_OVERBOUGHT, RSI_OVERSOLD, SIGNAL_BUY,
     SIGNAL_NEUTRAL, SIGNAL_SELL, STOCK_TIMEFRAMES, SUPPORTED_LANGS,
 )
-from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
 from market_extras import fetch_fear_and_greed, get_news_sentiment
 import database as db
@@ -34,7 +32,7 @@ class Settings:
     symbols: Tuple[str, ...]
     skip_open_candle: bool
     provider: Optional[str]
-    ai_status: AIStatus
+    ai_status: any
 
 @dataclass
 class ScanState:
@@ -211,11 +209,11 @@ def render_chat_tab() -> None:
         with st.chat_message("user"):
             st.markdown(prompt)
 
-        api_key = st.secrets.get("GEMINI_API_KEY", None) or st.session_state.get("GEMINI_API_KEY")
+        api_key = st.secrets.get("GEMINI_API_KEY", None)
         
         with st.chat_message("assistant"):
             if not api_key:
-                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। সাইডবারে আপনার API Key দিন অথবা Secrets-এ সেট করুন।")
+                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ GEMINI_API_KEY সেট করুন।")
                 return
             
             try:
@@ -398,16 +396,12 @@ def render_sidebar() -> Settings:
         render_admin_panel()
     return Settings(market=market, timeframe=timeframe, symbols=symbols, skip_open_candle=bool(skip_open), provider=provider, ai_status=ai_status)
 
-def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
+def _render_ai_settings() -> Tuple[Optional[str], any]:
     st.subheader(t("ai_section_title"))
-    providers = enabled_providers()
-    if not providers: return None, AIStatus(False, "ai_provider_unavailable", None, None)
-    provider = providers[0]
-    st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
-    st.text_input(t("ai_key_label"), type="password", key=user_key_state_name(provider))
-    status = get_ai_status(provider)
-    if not status.ready: st.error(f"AI স্ট্যাটাস: {status.message_key}")
-    return provider, status
+    st.caption(f"{t('ai_provider')}: Google Gemini")
+    # এখানে API Key ইনপুট নেওয়া হচ্ছে
+    st.text_input(t("ai_key_label"), type="password", key="gemini_api_key_input")
+    return "gemini", True
 
 def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
     if not results: return
@@ -444,20 +438,3 @@ def render_scan(scan: Optional[ScanState]) -> None:
         for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
         st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
-
-def _escape_for_markdown(text: str) -> str: return text.replace("$", "\\$")
-
-def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optional[AIAnalysis], error_key: Optional[str], error_detail: Optional[str] = None) -> bool:
-    st.divider()
-    st.subheader(t("ai_section_title"))
-    if not st.user.is_logged_in: st.warning("🔒 এই ফিচারটি ব্যবহার করতে দয়া করে গুগল দিয়ে লগইন করুন।"); return False
-    if scan is None or not scan.results: st.info(t("ai_run_scan_first")); return False
-    if not status.ready: st.error(f"❌ AI প্রস্তুত নয়। কারণ: {t(status.message_key)}"); return False
-    clicked = st.button(t("ai_analyzer_btn"), key="ai_btn")
-    if error_key: st.error(t(error_key, error_detail=error_detail))
-    if result is not None:
-        with st.container(border=True):
-            st.markdown(f"**{t('ai_result_title')}**")
-            st.markdown(_escape_for_markdown(result.text))
-        st.caption(t("ai_disclaimer"))
-    return clicked
