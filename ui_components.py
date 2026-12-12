@@ -217,7 +217,9 @@ def render_chat_tab() -> None:
                 return
             
             try:
-                client = genai.Client(api_key=api_key)
+                genai.configure(api_key=api_key)
+                model = genai.GenerativeModel('gemini-2.5-flash-lite')
+                
                 user_email = st.user.email if st.user.is_logged_in else "Not Linked"
                 watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
                 
@@ -230,10 +232,7 @@ def render_chat_tab() -> None:
                 """
                 
                 with st.spinner("অরন্যা ভাবছে..."):
-                    response = client.models.generate_content(
-                        model='gemini-3.5-flash-lite',
-                        contents=context_prompt,
-                    )
+                    response = model.generate_content(context_prompt)
                     ai_reply = response.text
                     
                 st.markdown(ai_reply)
@@ -243,10 +242,10 @@ def render_chat_tab() -> None:
                 st.error(f"এরর: {e}")
 
 def render_watchlist_tab() -> None:
-    st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
-    if not st.user.is_logged_in: st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।"); return
+    st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
+    if not st.user.is_logged_in: st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।"); return
     watchlist = db.get_watchlist_db(st.user.email)
-    if not watchlist: st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।"); return
+    if not watchlist: st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।"); return
     st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
     for i, symbol in enumerate(watchlist):
         col1, col2 = st.columns([4, 1])
@@ -255,13 +254,13 @@ def render_watchlist_tab() -> None:
 
 def add_to_watchlist(symbol: str):
     if st.user.is_logged_in:
-        if db.add_to_watchlist_db(st.user.email, symbol): st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
-        else: st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
-    else: st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
+        if db.add_to_watchlist_db(st.user.email, symbol): st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+        else: st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
+    else: st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
 
 def render_journal_tab() -> None:
     st.markdown("### 📝 ট্রেডিং জার্নাল")
-    if not st.user.is_logged_in: st.warning("ট্রেডিং জার্নাল ব্যবহার করতে দয়া করে লগইন করুন।"); return
+    if not st.user.is_logged_in: st.warning("ট্রেডিং জার্নাল ব্যবহার করতে দয়া করে লগইন করুন।"); return
     with st.form("journal_form"):
         st.write("নতুন ট্রেড যোগ করুন:")
         col1, col2, col3 = st.columns(3)
@@ -271,8 +270,8 @@ def render_journal_tab() -> None:
         notes = st.text_area("নোট (ঐচ্ছিক)")
         submitted = st.form_submit_button("সেভ করুন")
         if submitted and symbol and price > 0:
-            if db.add_journal_entry(st.user.email, symbol, trade_type, price, notes): st.success("জার্নালে সেভ হয়েছে!")
-            else: st.error("সেভ করতে সমস্যা হয়েছে।")
+            if db.add_journal_entry(st.user.email, symbol, trade_type, price, notes): st.success("জার্নালে সেভ হয়েছে!")
+            else: st.error("সেভ করতে সমস্যা হয়েছে।")
     st.divider()
     st.write("আপনার পুরনো ট্রেডগুলো:")
     entries = db.get_journal_entries(st.user.email)
@@ -281,7 +280,7 @@ def render_journal_tab() -> None:
 
 def render_alerts_tab() -> None:
     st.markdown("### 🔔 প্রাইস অ্যালার্ট")
-    if not st.user.is_logged_in: st.warning("প্রাইস অ্যালার্ট ব্যবহার করতে দয়া করে লগইন করুন।"); return
+    if not st.user.is_logged_in: st.warning("প্রাইস অ্যালার্ট ব্যবহার করতে দয়া করে লগইন করুন।"); return
     with st.form("alert_form"):
         st.write("নতুন অ্যালার্ট সেট করুন:")
         col1, col2, col3 = st.columns(3)
@@ -291,10 +290,10 @@ def render_alerts_tab() -> None:
         submitted = st.form_submit_button("অ্যালার্ট সেভ করুন")
         if submitted and symbol and target_price > 0:
             cond_str = "above" if "উপরে" in condition else "below"
-            if db.add_alert(st.user.email, symbol, target_price, cond_str): st.success("অ্যালার্ট সেভ হয়েছে!")
-            else: st.error("সেভ করতে সমস্যা হয়েছে।")
+            if db.add_alert(st.user.email, symbol, target_price, cond_str): st.success("অ্যালার্ট সেভ হয়েছে!")
+            else: st.error("সেভ করতে সমস্যা হয়েছে।")
     st.divider()
-    st.write("আপনার সক্রিয় অ্যালার্টগুলো:")
+    st.write("আপনার সক্রিয় অ্যালার্টগুলো:")
     alerts = db.get_alerts(st.user.email)
     if not alerts.empty:
         for index, row in alerts.iterrows():
@@ -307,8 +306,8 @@ def render_alerts_tab() -> None:
 
 def render_paper_trading_tab() -> None:
     st.markdown("### 🎯 পেপার ট্রেডিং (ডেমো)")
-    st.info("💡 এখানে আপনি ডেমো ট্রেড করতে পারবেন। এটি আসল টাকা নয়।")
-    if not st.user.is_logged_in: st.warning("পেপার ট্রেডিং ব্যবহার করতে দয়া করে লগইন করুন।"); return
+    st.info("💡 এখানে আপনি ডেমো ট্রেড করতে পারবেন। এটি আসল টাকা নয়।")
+    if not st.user.is_logged_in: st.warning("পেপার ট্রেডিং ব্যবহার করতে দয়া করে লগইন করুন।"); return
     
     balance = 10000.0
     with st.form("paper_trade_form"):
@@ -323,8 +322,8 @@ def render_paper_trading_tab() -> None:
             total_cost = price * quantity
             if total_cost > balance: st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।")
             else:
-                if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity): st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
-                else: st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
+                if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity): st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
+                else: st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
     st.divider()
     st.write("আপনার ডেমো ট্রেড হিস্ট্রি:")
     trades = db.get_paper_trades(st.user.email)
@@ -365,11 +364,11 @@ def render_extra_features(scan: Optional[ScanState]) -> None:
     st.markdown("### 📧 ডেইলি টপ পিকস সাবস্ক্রাইব করুন")
     if st.user.is_logged_in:
         if st.button("আমার ইমেইল সাবস্ক্রাইব করুন"):
-            if db.subscribe_newsletter(st.user.email): st.success("সাবস্ক্রাইব সফল হয়েছে!")
+            if db.subscribe_newsletter(st.user.email): st.success("সাবস্ক্রাইব সফল হয়েছে!")
     else: st.info("সাবস্ক্রাইব করতে লগইন করুন।")
 
 def render_admin_panel() -> None:
-    if st.user.is_logged_in and st.user.email == "your_email@gmail.com": # আপনার ইমেইল দিন
+    if st.user.is_logged_in and st.user.email == "your_email@gmail.com":
         st.sidebar.divider()
         with st.sidebar.expander("🛠️ অ্যাডমিন প্যানেল"):
             st.write("নিউজলেটার সাবস্ক্রাইবার:")
@@ -399,7 +398,6 @@ def render_sidebar() -> Settings:
 def _render_ai_settings() -> Tuple[Optional[str], any]:
     st.subheader(t("ai_section_title"))
     st.caption(f"{t('ai_provider')}: Google Gemini")
-    # এখানে API Key ইনপুট নেওয়া হচ্ছে
     st.text_input(t("ai_key_label"), type="password", key="gemini_api_key_input")
     return "gemini", True
 
