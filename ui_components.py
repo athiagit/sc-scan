@@ -222,7 +222,7 @@ def render_chat_tab() -> None:
             
             try:
                 genai.configure(api_key=api_key)
-                model = genai.GenerativeModel('gemini-2.5-flash-lite')
+                model = genai.GenerativeModel('gemini-3.5-flash-lite')
                 
                 user_email = st.user.email if st.user.is_logged_in else "Not Linked"
                 watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
