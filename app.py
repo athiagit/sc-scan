@@ -67,7 +67,6 @@ def main():
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
-    # ৮টি ট্যাব
     tab_crypto, tab_stocks, tab_chat, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
         t("market_crypto"), t("market_stocks"), "🤖 অরন্যা (AI)", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
     ])
