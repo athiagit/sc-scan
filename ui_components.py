@@ -12,7 +12,7 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
-from google import genai
+import google.generativeai as genai
 
 from analysis import AnalysisResult, signal_from_score
 from config import (
