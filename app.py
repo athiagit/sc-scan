@@ -82,4 +82,69 @@ def main():
     ui.inject_styles()
     ui.render_header()
     
-    ui.render_auth
+    ui.render_auth_sidebar()
+    settings = ui.render_sidebar()
+    
+    tab_crypto, tab_stocks, tab_chat, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
+        t("market_crypto"), t("market_stocks"), "🤖 অরন্যা (AI)", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
+    ])
+    
+    def handle_scan(market_type):
+        if not st.user.is_logged_in:
+            if st.session_state["guest_scans"] >= 5:
+                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে দয়া করে লগইন করুন।")
+                return
+            else:
+                st.session_state["guest_scans"] += 1
+                st.info(f"💡 আপনি গেস্ট হিসেবে ৫টি স্ক্যান করতে পারবেন। বাকি আছে: {5 - st.session_state['guest_scans'] + 1} বার।")
+
+        if st.button(t("scan_btn"), type="primary", key=f"scan_btn_{market_type}"):
+            if not settings.symbols: st.warning(t("no_symbols"))
+            else:
+                st.session_state[SCAN_KEY] = run_scan(settings)
+                st.session_state[AI_RESULT_KEY] = None
+                st.session_state[AI_ERROR_KEY] = None
+                st.session_state[AI_ERROR_DETAIL_KEY] = None
+
+        scan = st.session_state.get(SCAN_KEY)
+        if scan and scan.results:
+            col_table, col_chart = st.columns([1.1, 1])
+            with col_table: ui.render_scan(scan)
+            with col_chart:
+                st.markdown("### 📊 TradingView চার্ট")
+                top_symbol = scan.results[0].symbol
+                ui.render_tradingview_chart(top_symbol)
+                if market_type == "crypto":
+                    binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
+                    st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
+                else:
+                    yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
+                    st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
+        else: ui.render_scan(None)
+            
+        if scan: ui.render_extra_features(scan)
+
+        ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY), st.session_state.get(AI_ERROR_DETAIL_KEY))
+        if ai_clicked and scan is not None and settings.provider:
+            run_ai(settings, scan)
+            st.rerun()
+
+    with tab_crypto:
+        if settings.market != "crypto": st.info("সাইডবার থেকে 'ক্রিপ্টো (Binance)' সিলেক্ট করুন।")
+        else: handle_scan("crypto")
+
+    with tab_stocks:
+        if settings.market != "stocks": st.info("সাইডবার থেকে 'মার্কিন স্টক (US Stocks)' সিলেক্ট করুন।")
+        else: handle_scan("stocks")
+
+    with tab_chat: ui.render_chat_tab()
+    with tab_watchlist: ui.render_watchlist_tab()
+    with tab_journal: ui.render_journal_tab()
+    with tab_alerts: ui.render_alerts_tab()
+    with tab_paper: ui.render_paper_trading_tab()
+    with tab_leaderboard: ui.render_leaderboard()
+
+    ui.render_footer()
+
+if __name__ == "__main__":
+    main()
