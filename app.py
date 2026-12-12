@@ -9,22 +9,18 @@ import plotly.graph_objects as go
 import pandas as pd
 
 import ui_components as ui
-from ai_analyzer import AIError, describe_ai_error, run_ai_analysis
 from analysis import analyze_all, sort_results
 from config import APP_ICON
 from data_fetcher import describe_error, fetch_many, fetch_ohlcv
-from secrets_manager import SecretsError
 from translations import get_lang, t
 
+# এখানে কোনো ai_analyzer বা পুরনো এআই ফাংশন নেই
 logger = logging.getLogger(__name__)
 
 ui.init_state()
 st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="expanded")
 
 SCAN_KEY = "scan"
-AI_RESULT_KEY = "ai_result"
-AI_ERROR_KEY = "ai_error_key"
-AI_ERROR_DETAIL_KEY = "ai_error_detail"
 
 def _collect_errors(data, analysis_errors):
     items = []
@@ -49,19 +45,6 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
         finished_at=datetime.now(timezone.utc),
     )
 
-def run_ai(settings: ui.Settings, scan: ui.ScanState) -> None:
-    result, error_key, error_detail = None, None, None
-    try:
-        with st.spinner(t("ai_analyzing")):
-            result = run_ai_analysis(scan.results, lang=get_lang(), provider_id=settings.provider, market=scan.market, timeframe=scan.timeframe)
-    except (AIError, SecretsError) as exc:
-        error_key, params = describe_ai_error(exc)
-        error_detail = params.get("error_detail")
-    except Exception as exc: error_key = "error_generic"; error_detail = str(exc)
-    st.session_state[AI_RESULT_KEY] = result
-    st.session_state[AI_ERROR_KEY] = error_key
-    st.session_state[AI_ERROR_DETAIL_KEY] = error_detail
-
 def render_chart(symbol, market, timeframe):
     try:
         df = fetch_ohlcv(symbol, market, timeframe)
@@ -85,6 +68,7 @@ def main():
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
+    # ৮টি ট্যাব
     tab_crypto, tab_stocks, tab_chat, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
         t("market_crypto"), t("market_stocks"), "🤖 অরন্যা (AI)", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
     ])
@@ -102,9 +86,6 @@ def main():
             if not settings.symbols: st.warning(t("no_symbols"))
             else:
                 st.session_state[SCAN_KEY] = run_scan(settings)
-                st.session_state[AI_RESULT_KEY] = None
-                st.session_state[AI_ERROR_KEY] = None
-                st.session_state[AI_ERROR_DETAIL_KEY] = None
 
         scan = st.session_state.get(SCAN_KEY)
         if scan and scan.results:
@@ -123,11 +104,6 @@ def main():
         else: ui.render_scan(None)
             
         if scan: ui.render_extra_features(scan)
-
-        ai_clicked = ui.render_ai_panel(scan, settings.ai_status, st.session_state.get(AI_RESULT_KEY), st.session_state.get(AI_ERROR_KEY), st.session_state.get(AI_ERROR_DETAIL_KEY))
-        if ai_clicked and scan is not None and settings.provider:
-            run_ai(settings, scan)
-            st.rerun()
 
     with tab_crypto:
         if settings.market != "crypto": st.info("সাইডবার থেকে 'ক্রিপ্টো (Binance)' সিলেক্ট করুন।")
