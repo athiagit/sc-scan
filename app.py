@@ -81,12 +81,13 @@ def render_chart(symbol, market, timeframe):
 def main():
     ui.inject_styles()
     ui.render_header()
+    
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
     # নতুন ট্যাব সংযোজন
-    tab_crypto, tab_stocks, tab_watchlist, tab_journal, tab_alerts = st.tabs([
-        t("market_crypto"), t("market_stocks"), "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট"
+    tab_crypto, tab_stocks, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
+        t("market_crypto"), t("market_stocks"), "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
     ])
     
     def handle_scan(market_type):
@@ -111,9 +112,9 @@ def main():
             col_table, col_chart = st.columns([1.1, 1])
             with col_table: ui.render_scan(scan)
             with col_chart:
-                st.markdown("### 📊 লাইভ চার্ট (টপ সিম্বল)")
+                st.markdown("### 📊 TradingView চার্ট")
                 top_symbol = scan.results[0].symbol
-                render_chart(top_symbol, market_type, scan.timeframe)
+                ui.render_tradingview_chart(top_symbol)
                 if market_type == "crypto":
                     binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
                     st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
@@ -140,6 +141,8 @@ def main():
     with tab_watchlist: ui.render_watchlist_tab()
     with tab_journal: ui.render_journal_tab()
     with tab_alerts: ui.render_alerts_tab()
+    with tab_paper: ui.render_paper_trading_tab()
+    with tab_leaderboard: ui.render_leaderboard()
 
     ui.render_footer()
 
