@@ -25,6 +25,7 @@ from secrets_manager import provider_config, user_key_state_name
 from translations import get_lang, t
 from market_extras import fetch_fear_and_greed, get_news_sentiment
 import database as db
+import google.generativeai as genai
 
 @dataclass(frozen=True)
 class Settings:
@@ -137,6 +138,8 @@ def init_state() -> None:
     db.init_db()
     st.session_state.setdefault("lang", DEFAULT_LANG)
     st.session_state.setdefault("guest_scans", 0)
+    # চ্যাটের মেসেজ সেভ করার জন্য
+    st.session_state.setdefault("chat_messages", [])
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -181,34 +184,72 @@ def render_auth_sidebar() -> bool:
             return True
 
 def render_tradingview_chart(symbol: str):
-    """TradingView-এর আসল উইজেট চার্ট"""
     tv_symbol = f"BINANCE:{symbol}" if "USDT" in symbol else symbol
-    
     html_code = f"""
-    <!-- TradingView Widget BEGIN -->
     <div class="tradingview-widget-container" style="height: 100%; width: 100%;">
       <div id="tradingview_12345" style="height: 100%; width: 100%;"></div>
       <script type="text/javascript" src="https://s3.tradingview.com/tv.js"></script>
       <script type="text/javascript">
       new TradingView.widget({{
-      "autosize": true,
-      "symbol": "{tv_symbol}",
-      "interval": "60",
-      "timezone": "Asia/Dhaka",
-      "theme": "dark",
-      "style": "1",
-      "locale": "en",
-      "toolbar_bg": "#151a24",
-      "enable_publishing": false,
-      "hide_side_toolbar": false,
-      "allow_symbol_change": true,
+      "autosize": true, "symbol": "{tv_symbol}", "interval": "60", "timezone": "Asia/Dhaka",
+      "theme": "dark", "style": "1", "locale": "en", "toolbar_bg": "#151a24",
+      "enable_publishing": false, "hide_side_toolbar": false, "allow_symbol_change": true,
       "container_id": "tradingview_12345"
     }});
       </script>
     </div>
-    <!-- TradingView Widget END -->
     """
     components.html(html_code, height=450)
+
+def render_chat_tab() -> None:
+    """অ্যাপের ভেতরে অরন্যা চ্যাটবট"""
+    st.markdown("### 🤖 অরন্যা - আপনার ট্রেডিং অ্যাসিস্ট্যান্ট")
+    
+    # চ্যাট হিস্ট্রি দেখানো
+    for message in st.session_state["chat_messages"]:
+        with st.chat_message(message["role"]):
+            st.markdown(message["content"])
+
+    # নতুন মেসেজ নেওয়া
+    if prompt := st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন..."):
+        # ইউজারের মেসেজ সেভ ও দেখানো
+        st.session_state["chat_messages"].append({"role": "user", "content": prompt})
+        with st.chat_message("user"):
+            st.markdown(prompt)
+
+        # জেমিনাই এপিআই চেক
+        api_key = st.secrets.get("GEMINI_API_KEY", None) or st.session_state.get("GEMINI_API_KEY")
+        
+        with st.chat_message("assistant"):
+            if not api_key:
+                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। সাইডবারে আপনার API Key দিন অথবা Secrets-এ সেট করুন।")
+                return
+            
+            try:
+                genai.configure(api_key=api_key)
+                model = genai.GenerativeModel('gemini-3.5-flash-lite')
+                
+                # ইউজারের ইমেইল এবং ওয়াচলিস্ট কনটেক্সট দেওয়া
+                user_email = st.user.email if st.user.is_logged_in else "Not Linked"
+                watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
+                
+                context_prompt = f"""
+                You are Aranya (অরন্যা), an intelligent AI trading assistant for the SC Scan app.
+                User Email: {user_email}
+                User Watchlist: {', '.join(watchlist) if watchlist else 'Empty'}
+                User Question: {prompt}
+                Answer in Bengali.
+                """
+                
+                with st.spinner("অরন্যা ভাবছে..."):
+                    response = model.generate_content(context_prompt)
+                    ai_reply = response.text
+                    
+                st.markdown(ai_reply)
+                st.session_state["chat_messages"].append({"role": "assistant", "content": ai_reply})
+                
+            except Exception as e:
+                st.error(f"এরর: {e}")
 
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
@@ -279,7 +320,6 @@ def render_paper_trading_tab() -> None:
     if not st.user.is_logged_in: st.warning("পেপার ট্রেডিং ব্যবহার করতে দয়া করে লগইন করুন।"); return
     
     balance = 10000.0
-    
     with st.form("paper_trade_form"):
         st.write("নতুন ডেমো ট্রেড:")
         col1, col2, col3 = st.columns(3)
@@ -288,30 +328,21 @@ def render_paper_trading_tab() -> None:
         price = col3.number_input("ট্রেড প্রাইস", min_value=0.0, step=1.0, key="p_price")
         quantity = st.number_input("কতটুকু কিনতে/বেচতে চান (পরিমাণ)", min_value=0.0, step=0.1, key="p_qty")
         submitted = st.form_submit_button("ট্রেড করুন")
-        
         if submitted and symbol and price > 0 and quantity > 0:
             total_cost = price * quantity
-            if total_cost > balance:
-                st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।")
+            if total_cost > balance: st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।")
             else:
-                if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity):
-                    st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
-                else:
-                    st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
-
+                if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity): st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
+                else: st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
     st.divider()
     st.write("আপনার ডেমো ট্রেড হিস্ট্রি:")
     trades = db.get_paper_trades(st.user.email)
-    if not trades.empty:
-        st.dataframe(trades[["created_at", "symbol", "trade_type", "price", "quantity"]], hide_index=True)
-    else:
-        st.info("কোনো ডেমো ট্রেড করা নেই।")
+    if not trades.empty: st.dataframe(trades[["created_at", "symbol", "trade_type", "price", "quantity"]], hide_index=True)
+    else: st.info("কোনো ডেমো ট্রেড করা নেই।")
 
 def render_leaderboard() -> None:
-    """লিডারবোর্ড (ডেমো ডেটা)"""
     st.markdown("### 🏆 টপ ট্রেডার লিডারবোর্ড")
     st.info("💡 এই লিডারবোর্ডটি ডেমো ডেটার ওপর ভিত্তি করে তৈরি। ভবিষ্যতে আসল ট্রেডিং ডেটা যুক্ত হবে।")
-    
     demo_leaders = [
         {"Rank": 1, "Name": "Rahim", "Profit": "$1,250", "Win Rate": "78%"},
         {"Rank": 2, "Name": "Karim", "Profit": "$980", "Win Rate": "65%"},
@@ -380,6 +411,7 @@ def _render_ai_settings() -> Tuple[Optional[str], AIStatus]:
     if not providers: return None, AIStatus(False, "ai_provider_unavailable", None, None)
     provider = providers[0]
     st.caption(f"{t('ai_provider')}: {provider_config(provider)['label']}")
+    # এখানে API Key ইনপুট নেওয়া হচ্ছে
     st.text_input(t("ai_key_label"), type="password", key=user_key_state_name(provider))
     status = get_ai_status(provider)
     if not status.ready: st.error(f"AI স্ট্যাটাস: {status.message_key}")
@@ -436,4 +468,4 @@ def render_ai_panel(scan: Optional[ScanState], status: AIStatus, result: Optiona
             st.markdown(f"**{t('ai_result_title')}**")
             st.markdown(_escape_for_markdown(result.text))
         st.caption(t("ai_disclaimer"))
-    return clicked
+    return clickedclicked
