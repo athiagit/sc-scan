@@ -10,18 +10,21 @@ conn = st.connection("neon", type="sql")
 def init_db():
     try:
         with conn.session as session:
+            # ১. ইউজার টেবিল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS users (
                     id SERIAL PRIMARY KEY, email TEXT UNIQUE NOT NULL,
                     password_hash TEXT NOT NULL, created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
+            # ২. ওয়াচলিস্ট
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS watchlist (
                     id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
                     UNIQUE(email, symbol), FOREIGN KEY(email) REFERENCES users(email)
                 );
             """))
+            # ৩. জার্নাল
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS journal (
                     id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
@@ -29,9 +32,11 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
+            # ৪. নিউজলেটার
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS newsletter (email TEXT PRIMARY KEY);
             """))
+            # ৫. অ্যালার্ট
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS alerts (
                     id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
@@ -39,7 +44,7 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # পেপার ট্রেডিং টেবিল (ডেমো ব্যালেন্সসহ)
+            # ৬. পেপার ট্রেডিং
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS paper_trades (
                     id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
@@ -47,10 +52,18 @@ def init_db():
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
-            # টেলিগ্রাম লিংক টেবিল (বটের জন্য)
+            # ৭. টেলিগ্রাম লিংক
             session.execute(text("""
                 CREATE TABLE IF NOT EXISTS telegram_links (
                     chat_id TEXT PRIMARY KEY, email TEXT NOT NULL
+                );
+            """))
+            # ৮. পাবলিক ট্রেড (সোশ্যাল ট্রেডিং)
+            session.execute(text("""
+                CREATE TABLE IF NOT EXISTS public_trades (
+                    id SERIAL PRIMARY KEY, email TEXT NOT NULL, symbol TEXT NOT NULL,
+                    trade_type TEXT NOT NULL, price REAL NOT NULL,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
             """))
             session.commit()
@@ -157,4 +170,18 @@ def add_paper_trade(email, symbol, trade_type, price, quantity):
 def get_paper_trades(email):
     try:
         return conn.query("SELECT * FROM paper_trades WHERE email = :email ORDER BY created_at DESC", params={"email": email.lower().strip()}, ttl=0)
+    except Exception: return []
+
+# --- নতুন ফাংশন: পাবলিক ট্রেড ---
+def add_public_trade(email, symbol, trade_type, price):
+    try:
+        with conn.session as session:
+            session.execute(text("INSERT INTO public_trades (email, symbol, trade_type, price) VALUES (:email, :symbol, :trade_type, :price)"), {"email": email.lower().strip(), "symbol": symbol.upper(), "trade_type": trade_type, "price": price})
+            session.commit()
+        return True
+    except Exception: return False
+
+def get_public_trades(limit=20):
+    try:
+        return conn.query(f"SELECT email, symbol, trade_type, price, created_at FROM public_trades ORDER BY created_at DESC LIMIT {limit}", ttl=0)
     except Exception: return []
