@@ -7,6 +7,7 @@ import re
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
+import os
 
 import pandas as pd
 import streamlit as st
@@ -200,52 +201,63 @@ def render_tradingview_chart(symbol: str):
     """
     components.html(html_code, height=450)
 
-def render_chat_tab() -> None:
-    st.markdown("### 🤖 অরন্যা - আপনার ট্রেডিং অ্যাসিস্ট্যান্ট")
-    for message in st.session_state["chat_messages"]:
-        with st.chat_message(message["role"]):
-            st.markdown(message["content"])
-
-    if prompt := st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন..."):
-        st.session_state["chat_messages"].append({"role": "user", "content": prompt})
-        with st.chat_message("user"):
-            st.markdown(prompt)
-
-        api_key = None
-        try:
-            api_key = st.secrets.get("GEMINI_API_KEY") or st.secrets["gemini"]["api_key"]
-        except Exception:
-            api_key = None
+# --- নতুন ফিচার: Floating AI Chatbot ---
+def render_floating_chatbot() -> None:
+    # আইকনটি সাইডবারের নিচে দেখানোর জন্য
+    st.sidebar.divider()
+    
+    # আপনার আপলোড করা আইকনটি ব্যবহার করা হচ্ছে
+    icon_path = "bot_icon.png"
+    
+    with st.sidebar.popover("🤖 অরন্যা (AI)", use_container_width=True):
+        st.markdown("### 🤖 অরন্যা - আপনার ট্রেডিং অ্যাসিস্ট্যান্ট")
         
-        with st.chat_message("assistant"):
-            if not api_key:
-                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ [gemini] সেকশনে api_key সেট করুন।")
-                return
-            
+        # চ্যাট হিস্ট্রি দেখানো
+        for message in st.session_state["chat_messages"]:
+            with st.chat_message(message["role"]):
+                st.markdown(message["content"])
+
+        # নতুন মেসেজ নেওয়া
+        if prompt := st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন..."):
+            st.session_state["chat_messages"].append({"role": "user", "content": prompt})
+            with st.chat_message("user"):
+                st.markdown(prompt)
+
+            api_key = None
             try:
-                genai.configure(api_key=api_key)
-                model = genai.GenerativeModel('gemini-3.5-flash-lite')
+                api_key = st.secrets.get("GEMINI_API_KEY") or st.secrets["gemini"]["api_key"]
+            except Exception:
+                api_key = None
+            
+            with st.chat_message("assistant"):
+                if not api_key:
+                    st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ [gemini] সেকশনে api_key সেট করুন।")
+                    return
                 
-                user_email = st.user.email if st.user.is_logged_in else "Not Linked"
-                watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
-                
-                context_prompt = f"""
-                You are Aranya (অরন্যা), an intelligent AI trading assistant for the SC Scan app.
-                User Email: {user_email}
-                User Watchlist: {', '.join(watchlist) if watchlist else 'Empty'}
-                User Question: {prompt}
-                Answer in Bengali.
-                """
-                
-                with st.spinner("অরন্যা ভাবছে..."):
-                    response = model.generate_content(context_prompt)
-                    ai_reply = response.text
+                try:
+                    genai.configure(api_key=api_key)
+                    model = genai.GenerativeModel('gemini-3.5-flash-lite')
                     
-                st.markdown(ai_reply)
-                st.session_state["chat_messages"].append({"role": "assistant", "content": ai_reply})
-                
-            except Exception as e:
-                st.error(f"এরর: {e}")
+                    user_email = st.user.email if st.user.is_logged_in else "Not Linked"
+                    watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
+                    
+                    context_prompt = f"""
+                    You are Aranya (অরন্যা), an intelligent AI trading assistant for the SC Scan app.
+                    User Email: {user_email}
+                    User Watchlist: {', '.join(watchlist) if watchlist else 'Empty'}
+                    User Question: {prompt}
+                    Answer in Bengali.
+                    """
+                    
+                    with st.spinner("অরন্যা ভাবছে..."):
+                        response = model.generate_content(context_prompt)
+                        ai_reply = response.text
+                        
+                    st.markdown(ai_reply)
+                    st.session_state["chat_messages"].append({"role": "assistant", "content": ai_reply})
+                    
+                except Exception as e:
+                    st.error(f"এরর: {e}")
 
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
