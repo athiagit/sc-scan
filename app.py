@@ -67,9 +67,9 @@ def main():
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
-    # ১১টি ট্যাব
-    tab_crypto, tab_stocks, tab_chat, tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
-        t("market_crypto"), t("market_stocks"), "🤖 অরন্যা (AI)", "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
+    # চ্যাটবট সাইডবারে পপওভার হিসেবে আছে, তাই এখানে ১০টি ট্যাব
+    tab_crypto, tab_stocks, tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
+        t("market_crypto"), t("market_stocks"), "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
     ])
     
     def handle_scan(market_type):
@@ -112,7 +112,6 @@ def main():
         if settings.market != "stocks": st.info("সাইডবার থেকে 'মার্কিন স্টক (US Stocks)' সিলেক্ট করুন।")
         else: handle_scan("stocks")
 
-    with tab_chat: ui.render_chat_tab()
     with tab_details: ui.render_coin_details()
     with tab_risk: ui.render_risk_calculator()
     with tab_social: ui.render_social_trading()
@@ -122,6 +121,9 @@ def main():
     with tab_paper: ui.render_paper_trading_tab()
     with tab_leaderboard: ui.render_leaderboard()
 
+    # ফ্লোটিং চ্যাটবট লোড করা
+    ui.render_floating_chatbot()
+    
     ui.render_footer()
 
 if __name__ == "__main__":
