@@ -13,6 +13,8 @@ import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
 import google.generativeai as genai
+import yfinance as yf
+import requests
 
 from analysis import AnalysisResult, signal_from_score
 from config import (
@@ -217,7 +219,7 @@ def render_chat_tab() -> None:
         
         with st.chat_message("assistant"):
             if not api_key:
-                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ [gemini] সেকশনে api_key সেট করুন।")
+                st.error("⚠️ দুঃখিত, জেমিনাই এপিআই কী পাওয়া যায়নি। Streamlit Secrets-এ [gemini] সেকশনে api_key সেট করুন।")
                 return
             
             try:
@@ -413,30 +415,4 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
         if r.signal == SIGNAL_SELL: card_class += " sell"
         elif r.signal == SIGNAL_NEUTRAL: card_class += " neutral"
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
-        color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
-        col1, col2 = st.columns([4, 1])
-        with col1:
-            html = f"""
-            <div class="{card_class}">
-                <div style="display: flex; justify-content: space-between; align-items: center;">
-                    <div><h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4><span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span></div>
-                    <div style="text-align: right;"><h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4><span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span></div>
-                </div>
-            </div>
-            """
-            st.markdown(html, unsafe_allow_html=True)
-        with col2:
-            st.write("") 
-            if st.button("⭐", key=f"wl_{r.symbol}"): add_to_watchlist(r.symbol); st.rerun()
-
-def render_scan(scan: Optional[ScanState]) -> None:
-    if scan is None: st.info(t("start_hint")); return
-    render_top_suggestions(scan.results)
-    st.divider()
-    st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
-    if scan.results:
-        counts = {sig: sum(1 for r in scan.results if r.signal == sig) for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
-        columns = st.columns(3)
-        for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
-            column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
-        st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
+        color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNALSIGNAL
