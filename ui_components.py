@@ -415,4 +415,103 @@ def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
         if r.signal == SIGNAL_SELL: card_class += " sell"
         elif r.signal == SIGNAL_NEUTRAL: card_class += " neutral"
         emoji = _SIGNAL_EMOJI.get(r.signal, "")
-        color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNALSIGNAL
+        color = "#10b981" if r.signal == SIGNAL_BUY else ("#ef4444" if r.signal == SIGNAL_SELL else "#f59e0b")
+        col1, col2 = st.columns([4, 1])
+        with col1:
+            html = f"""
+            <div class="{card_class}">
+                <div style="display: flex; justify-content: space-between; align-items: center;">
+                    <div><h4 style="margin: 0; font-size: 18px;">{r.symbol}</h4><span style="color: #94a3b8; font-size: 14px;">স্কোর: {r.score} / 5</span></div>
+                    <div style="text-align: right;"><h4 style="margin: 0; color: {color}; font-size: 16px;">{emoji} {t(r.signal_key)}</h4><span style="color: #94a3b8; font-size: 14px;">দাম: ${format_price(r.price)}</span></div>
+                </div>
+            </div>
+            """
+            st.markdown(html, unsafe_allow_html=True)
+        with col2:
+            st.write("") 
+            if st.button("⭐", key=f"wl_{r.symbol}"): add_to_watchlist(r.symbol); st.rerun()
+
+def render_scan(scan: Optional[ScanState]) -> None:
+    if scan is None: st.info(t("start_hint")); return
+    render_top_suggestions(scan.results)
+    st.divider()
+    st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
+    if scan.results:
+        counts = {sig: sum(1 for r in scan.results if r.signal == sig) for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
+        columns = st.columns(3)
+        for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
+            column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
+        st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
+
+# --- নতুন ফাংশন: কয়েন ডিটেইলস ---
+def render_coin_details() -> None:
+    st.markdown("### 📊 কয়েন / স্টক ডিটেইলস")
+    symbol = st.text_input("সিম্বল লিখুন (যেমন: BTCUSDT বা AAPL):", key="details_symbol").upper()
+    if st.button("ডিটেইলস দেখুন"):
+        if symbol:
+            try:
+                if "USDT" in symbol:
+                    url = f"https://data-api.binance.vision/api/v3/ticker/24hr?symbol={symbol}"
+                    res = requests.get(url, timeout=5).json()
+                    st.write(f"**{symbol}** এর ডিটেইলস:")
+                    st.write(f"• **২৪ঘ পরিবর্তন:** {float(res['priceChangePercent']):.2f}%")
+                    st.write(f"• **২৪ঘ সর্বোচ্চ:** ${float(res['highPrice']):.4f}")
+                    st.write(f"• **২৪ঘ সর্বনিম্ন:** ${float(res['lowPrice']):.4f}")
+                    st.write(f"• **২৪ঘ ভলিউম:** {float(res['volume']):.2f} {symbol.replace('USDT', '')}")
+                else:
+                    ticker = yf.Ticker(symbol)
+                    data = ticker.history(period="1d")
+                    if not data.empty:
+                        st.write(f"**{symbol}** এর ডিটেইলস:")
+                        st.write(f"• **সর্বশেষ দাম:** ${float(data['Close'].iloc[-1]):.2f}")
+                        st.write(f"• **দিনের সর্বোচ্চ:** ${float(data['High'].iloc[-1]):.2f}")
+                        st.write(f"• **দিনের সর্বনিম্ন:** ${float(data['Low'].iloc[-1]):.2f}")
+                    else:
+                        st.warning("স্টক ডেটা পাওয়া যায়নি।")
+            except Exception as e:
+                st.error(f"ডিটেইলস আনা যায়নি: {e}")
+
+# --- নতুন ফাংশন: অ্যাডভান্সড রিস্ক ক্যালকুলেটর ---
+def render_risk_calculator() -> None:
+    st.markdown("### 🎯 টার্গেট ও স্টপ লস ক্যালকুলেটর")
+    col1, col2 = st.columns(2)
+    with col1:
+        account_balance = st.number_input("আপনার মোট ব্যালেন্স (USDT):", min_value=1.0, value=1000.0, step=100.0)
+        risk_percent = st.slider("প্রতি ট্রেডে রিস্ক (%):", min_value=0.5, max_value=5.0, value=1.0, step=0.5)
+    with col2:
+        entry_price = st.number_input("এন্ট্রি প্রাইস:", min_value=0.0, value=100.0, step=1.0)
+        stop_loss = st.number_input("স্টপ লস প্রাইস:", min_value=0.0, value=95.0, step=1.0)
+
+    if entry_price > 0 and stop_loss > 0 and entry_price != stop_loss:
+        risk_amount = account_balance * (risk_percent / 100)
+        risk_per_coin = abs(entry_price - stop_loss)
+        position_size = risk_amount / risk_per_coin
+        
+        st.info(f"📊 **ফলাফল:**")
+        st.write(f"• আপনি সর্বোচ্চ **${risk_amount:.2f}** রিস্ক নিচ্ছেন।")
+        st.write(f"• আপনার পজিশন সাইজ হবে: **{position_size:.4f}** কয়েন।")
+        st.write(f"• টার্গেট (১:২ রিস্ক-রিওয়ার্ড): **${entry_price + (2 * risk_per_coin) if entry_price > stop_loss else entry_price - (2 * risk_per_coin):.2f}**")
+
+# --- নতুন ফাংশন: সোশ্যাল ট্রেডিং (পাবলিক ট্রেড) ---
+def render_social_trading() -> None:
+    st.markdown("### 💼 সোশ্যাল ট্রেডিং (পাবলিক ট্রেড দেখুন)")
+    st.info("💡 এখানে আপনি সবার করা ট্রেডগুলো দেখতে পাবেন।")
+    
+    trades = db.get_public_trades()
+    if not trades.empty:
+        st.dataframe(trades, hide_index=True)
+    else:
+        st.info("এখনো কোনো পাবলিক ট্রেড করা হয়নি।")
+
+    if st.user.is_logged_in:
+        st.divider()
+        st.write("আপনার নিজের ট্রেড শেয়ার করুন:")
+        col1, col2, col3 = st.columns(3)
+        symbol = col1.text_input("সিম্বল", key="pub_symbol")
+        trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="pub_type")
+        price = col3.number_input("দাম", min_value=0.0, step=1.0, key="pub_price")
+        if st.button("পাবলিকলি শেয়ার করুন"):
+            if db.add_public_trade(st.user.email, symbol, trade_type, price):
+                st.success("ট্রেড পাবলিকলি শেয়ার হয়েছে!")
+            else:
+                st.error("শেয়ার করতে সমস্যা হয়েছে।")
