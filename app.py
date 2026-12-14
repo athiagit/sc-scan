@@ -13,6 +13,7 @@ from analysis import analyze_all, sort_results
 from config import APP_ICON
 from data_fetcher import describe_error, fetch_many, fetch_ohlcv
 from translations import get_lang, t
+import database as db
 
 logger = logging.getLogger(__name__)
 
@@ -21,19 +22,27 @@ st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide",
 
 SCAN_KEY = "scan"
 
+
 def _collect_errors(data, analysis_errors):
     items = []
     systemic = data.systemic_error
-    if systemic is not None: items.append(describe_error(systemic))
+    if systemic is not None:
+        items.append(describe_error(systemic))
     for symbol, exc in data.errors.items():
-        if exc is not systemic: items.append(describe_error(exc, symbol))
-    for symbol, exc in analysis_errors.items(): items.append(describe_error(exc, symbol))
+        if exc is not systemic:
+            items.append(describe_error(exc, symbol))
+    for symbol, exc in analysis_errors.items():
+        items.append(describe_error(exc, symbol))
     return items
+
 
 def run_scan(settings: ui.Settings) -> ui.ScanState:
     started = time.monotonic()
     bar = st.progress(0.0, text=t("scanning"))
-    def on_progress(done, total): bar.progress(done / total if total else 1.0, text=f"স্ক্যান হচ্ছে... ({done}/{total})")
+
+    def on_progress(done, total):
+        bar.progress(done / total if total else 1.0, text=f"স্ক্যান হচ্ছে... ({done}/{total})")
+
     data = fetch_many(settings.symbols, settings.market, settings.timeframe, progress_callback=on_progress)
     bar.empty()
     results, analysis_errors = analyze_all(data.frames, skip_last_candle=settings.skip_open_candle)
@@ -44,87 +53,109 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
         finished_at=datetime.now(timezone.utc),
     )
 
-def render_chart(symbol, market, timeframe):
-    try:
-        df = fetch_ohlcv(symbol, market, timeframe)
-        fig = go.Figure(data=[go.Candlestick(
-            x=df.index, open=df['open'], high=df['high'], low=df['low'], close=df['close'],
-            increasing_line_color='#26a69a', decreasing_line_color='#ef5350'
-        )])
-        fig.update_layout(
-            title=f"{symbol} ({timeframe})", template="plotly_dark", height=350, 
-            margin=dict(l=0, r=0, t=40, b=0), paper_bgcolor='#151a24', plot_bgcolor='#151a24',
-            xaxis=dict(showgrid=False, zeroline=False), yaxis=dict(showgrid=True, gridcolor='#2a3441', zeroline=False),
-            xaxis_rangeslider_visible=False
-        )
-        st.plotly_chart(fig, use_container_width=True)
-    except Exception as e: st.error(f"চার্ট লোড করা যায়নি: {e}")
 
-def main():
-    ui.inject_styles()
-    ui.render_header()
-    
-    ui.render_auth_sidebar()
-    settings = ui.render_sidebar()
-    
-    # চ্যাটবট এখন ফ্লোটিং, তাই ১০টি ট্যাব
-    tab_crypto, tab_stocks, tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
-        t("market_crypto"), t("market_stocks"), "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
-    ])
-    
-    def handle_scan(market_type):
+def render_home_page():
+    settings = ui.render_home_controls()
+
+    if st.button(t("scan_btn"), type="primary", key="scan_btn_home"):
         if not st.user.is_logged_in:
             if st.session_state["guest_scans"] >= 5:
-                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে দয়া করে লগইন করুন।")
-                return
+                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে লগইন করুন।")
             else:
                 st.session_state["guest_scans"] += 1
-                st.info(f"💡 আপনি গেস্ট হিসেবে ৫টি স্ক্যান করতে পারবেন। বাকি আছে: {5 - st.session_state['guest_scans'] + 1} বার।")
-
-        if st.button(t("scan_btn"), type="primary", key=f"scan_btn_{market_type}"):
-            if not settings.symbols: st.warning(t("no_symbols"))
+                if not settings.symbols:
+                    st.warning(t("no_symbols"))
+                else:
+                    st.session_state[SCAN_KEY] = run_scan(settings)
+        else:
+            if not settings.symbols:
+                st.warning(t("no_symbols"))
             else:
                 st.session_state[SCAN_KEY] = run_scan(settings)
 
-        scan = st.session_state.get(SCAN_KEY)
-        if scan and scan.results:
-            col_table, col_chart = st.columns([1.1, 1])
-            with col_table: ui.render_scan(scan)
-            with col_chart:
-                st.markdown("### 📊 TradingView চার্ট")
-                top_symbol = scan.results[0].symbol
-                ui.render_tradingview_chart(top_symbol)
-                if market_type == "crypto":
-                    binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
-                    st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
-                else:
-                    yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
-                    st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
-        else: ui.render_scan(None)
-            
-        if scan: ui.render_extra_features(scan)
+    scan = st.session_state.get(SCAN_KEY)
 
-    with tab_crypto:
-        if settings.market != "crypto": st.info("সাইডবার থেকে 'ক্রিপ্টো (Binance)' সিলেক্ট করুন।")
-        else: handle_scan("crypto")
+    if scan and scan.results:
+        col_table, col_chart = st.columns([1.1, 1])
+        with col_table:
+            ui.render_scan(scan)
+        with col_chart:
+            st.markdown("### 📊 TradingView চার্ট")
+            top_symbol = scan.results[0].symbol
+            ui.render_tradingview_chart(top_symbol)
+            if scan.market == "crypto":
+                binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
+                st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
+            else:
+                yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
+                st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
+    else:
+        ui.render_scan(None)
 
-    with tab_stocks:
-        if settings.market != "stocks": st.info("সাইডবার থেকে 'মার্কিন স্টক (US Stocks)' সিলেক্ট করুন।")
-        else: handle_scan("stocks")
+    ui.render_ai_analysis(scan)
 
-    with tab_details: ui.render_coin_details()
-    with tab_risk: ui.render_risk_calculator()
-    with tab_social: ui.render_social_trading()
-    with tab_watchlist: ui.render_watchlist_tab()
-    with tab_journal: ui.render_journal_tab()
-    with tab_alerts: ui.render_alerts_tab()
-    with tab_paper: ui.render_paper_trading_tab()
-    with tab_leaderboard: ui.render_leaderboard()
+    if scan:
+        ui.render_extra_features(scan)
 
-    # ফ্লোটিং চ্যাটবট লোড করা (সবসময় দৃশ্যমান)
+    tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
+        "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং",
+        "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড",
+    ])
+
+    with tab_details:
+        ui.render_coin_details()
+    with tab_risk:
+        ui.render_risk_calculator()
+    with tab_social:
+        ui.render_social_trading()
+    with tab_watchlist:
+        ui.render_watchlist_tab()
+    with tab_journal:
+        ui.render_journal_tab()
+    with tab_alerts:
+        ui.render_alerts_tab()
+    with tab_paper:
+        ui.render_paper_trading_tab()
+    with tab_leaderboard:
+        ui.render_leaderboard()
+
+
+def main():
+    ui.inject_styles()
+    ui.render_top_bar()
+
+    if st.user.is_logged_in:
+        db.ensure_user(st.user.email)
+
+    ui.render_sidebar()
+
+    if st.user.is_logged_in and not db.terms_accepted(st.user.email):
+        ui.render_terms_page()
+        ui.render_chatbot_fab()
+        return
+
+    page = st.session_state.get("page", "home")
+
+    if page == "home":
+        render_home_page()
+    elif page == "profile":
+        ui.render_profile()
+    elif page == "helpdesk":
+        ui.render_helpdesk()
+    elif page == "support":
+        ui.render_support()
+    elif page == "privacy":
+        ui.render_privacy()
+    elif page == "developer":
+        ui.render_developer()
+    elif page == "admin":
+        ui.render_admin()
+    else:
+        render_home_page()
+
     ui.render_chatbot_fab()
-    
     ui.render_footer()
+
 
 if __name__ == "__main__":
     main()
