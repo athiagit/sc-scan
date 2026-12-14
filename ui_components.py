@@ -217,7 +217,7 @@ def render_tradingview_chart(symbol: str):
     components.html(html_code, height=450)
 
 # ==============================================================================
-# ফ্লোটিং চ্যাটবট (Claude-এর লজিক অনুযায়ী)
+# ফ্লোটিং চ্যাটবট (Close বাটনসহ)
 # ==============================================================================
 @st.cache_resource(show_spinner=False)
 def _icon_data_uri(path: str, size: int = 160) -> str:
@@ -291,6 +291,9 @@ def _toggle_chat() -> None:
 def _clear_chat() -> None:
     st.session_state.sc_chat_messages = []
 
+def _close_chat() -> None:
+    st.session_state.sc_chat_open = False
+
 def _stream_reply(history: list[dict]):
     client = _get_client()
     if client is None:
@@ -333,17 +336,18 @@ def render_chatbot_fab() -> None:
         return
 
     with st.container(key="sc_chat_window"):
-        head_l, head_r = st.columns([5, 1])
+        # হেডারে Clear এবং Close বাটন যোগ করা হলো
+        head_l, head_r1, head_r2 = st.columns([4, 1, 1])
         head_l.markdown("#### 🤖 অরন্যা (AI)")
-        head_r.button("🗑", key="sc_chat_clear", on_click=_clear_chat,
-                      help="Clear chat")
+        head_r1.button("🗑", key="sc_chat_clear", on_click=_clear_chat, help="Clear chat")
+        head_r2.button("✖", key="sc_chat_close", on_click=_close_chat, help="Close chat")
 
         msg_area = st.container(height=340, border=False)
         prompt = st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন...", key="sc_chat_input")
 
         with msg_area:
             if not st.session_state.sc_chat_messages:
-                st.caption("হ্যালো! ইন্ডিকেটর, চার্ট বা অ্যাপের ফিচার নিয়ে প্রশ্ন করুন।")
+                st.caption("হ্যালো! ইন্ডিকেটর, চার্ট বা অ্যাপের ফিচার নিয়ে প্রশ্ন করুন।")
             for m in st.session_state.sc_chat_messages:
                 with st.chat_message(m["role"]):
                     st.markdown(m["content"])
