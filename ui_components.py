@@ -4,19 +4,23 @@ ui_components.py — everything the user sees.
 
 from __future__ import annotations
 import re
+import base64
+import io
+import os
+from pathlib import Path
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
-import os
-import base64
 
 import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 from streamlit_extras.stylable_container import stylable_container
-import google.generativeai as genai
+from google import genai
+from google.genai import types
 import yfinance as yf
 import requests
+from PIL import Image
 
 from analysis import AnalysisResult, signal_from_score
 from config import (
@@ -28,6 +32,17 @@ from config import (
 from translations import get_lang, t
 from market_extras import fetch_fear_and_greed, get_news_sentiment
 import database as db
+
+MODEL_NAME = "gemini-3.5-flash-lite"
+ICON_PATH = Path(__file__).parent / "bot_icon.png"
+
+SYSTEM_PROMPT = (
+    "You are Aranya (অরন্যা), the SC Scan assistant, a helpful trading-dashboard guide for "
+    "Bangladeshi users. Reply in the same language the user writes in "
+    "(Bengali or English). Explain indicators, charts and app features "
+    "clearly and briefly. You are not a financial advisor: never promise "
+    "profits, and remind users that trading involves risk."
+)
 
 @dataclass(frozen=True)
 class Settings:
@@ -140,8 +155,6 @@ def init_state() -> None:
     db.init_db()
     st.session_state.setdefault("lang", DEFAULT_LANG)
     st.session_state.setdefault("guest_scans", 0)
-    st.session_state.setdefault("chat_messages", [])
-    st.session_state.setdefault("show_chat", False)
 
 def inject_styles() -> None:
     st.markdown(BENGALI_FONT_CSS, unsafe_allow_html=True)
@@ -154,21 +167,6 @@ def inject_styles() -> None:
     .top-card { background-color: #1e2532; padding: 15px; border-radius: 10px; border-left: 5px solid #10b981; margin-bottom: 10px; }
     .top-card.sell { border-left-color: #ef4444; }
     .top-card.neutral { border-left-color: #f59e0b; }
-
-    /* ফ্লোটিং আইকনের জন্য CSS (ডানদিকে নিচে) */
-    .floating-icon-container {
-        position: fixed;
-        bottom: 30px;
-        right: 30px;
-        z-index: 9999;
-        cursor: pointer;
-    }
-    .floating-icon-container img {
-        width: 60px;
-        height: 60px;
-        border-radius: 50%;
-        box-shadow: 0px 4px 10px rgba(0,0,0,0.5);
-    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -218,83 +216,155 @@ def render_tradingview_chart(symbol: str):
     """
     components.html(html_code, height=450)
 
-# --- ফ্লোটিং আইকন এবং চ্যাট পপআপ ফাংশন ---
-def render_floating_chatbot() -> None:
-    # আইকনটি বেস৬৪ এনকোড করে CSS-এ বসানোর জন্য
+# ==============================================================================
+# ফ্লোটিং চ্যাটবট (Claude-এর লজিক অনুযায়ী)
+# ==============================================================================
+@st.cache_resource(show_spinner=False)
+def _icon_data_uri(path: str, size: int = 160) -> str:
+    p = Path(path)
+    if not p.exists():
+        p = Path.cwd() / "bot_icon.png"
+    if not p.exists():
+        return ""
+    img = Image.open(p).convert("RGBA")
+    img.thumbnail((size, size))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", optimize=True)
+    return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
+
+@st.cache_resource(show_spinner=False)
+def _get_client():
+    api_key = None
     try:
-        with open("bot_icon.png", "rb") as f:
-            img_data = base64.b64encode(f.read()).decode()
-    except FileNotFoundError:
-        # যদি আইকন না থাকে, তবে ডিফল্ট ইমোজি দেখাবে
-        img_data = None
+        api_key = st.secrets["gemini"]["api_key"]
+    except Exception:
+        api_key = os.environ.get("GEMINI_API_KEY")
+    if not api_key:
+        return None
+    return genai.Client(api_key=api_key)
 
-    if img_data:
-        html_icon = f"""
-        <div class="floating-icon-container">
-            <img src="data:image/png;base64,{img_data}" onclick="document.querySelector('.chat-toggle-btn').click()">
-        </div>
-        """
-        components.html(html_icon, height=0, width=0)
-    
-    # চ্যাট ওপেন করার জন্য আসল Streamlit বাটন (লুকানো কিন্তু কার্যকরী)
-    st.markdown('<div class="chat-toggle-btn" style="display:none;">', unsafe_allow_html=True)
-    if st.button("", key="chat_toggle_hidden"):
-        st.session_state["show_chat"] = not st.session_state["show_chat"]
-        st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
+def _inject_fab_css(icon_uri: str) -> None:
+    bg = f"url('{icon_uri}')" if icon_uri else "none"
+    st.markdown(
+        f"""
+<style>
+.st-key-sc_fab {{
+    position: fixed; bottom: 24px; right: 24px; z-index: 999999;
+    width: 68px; height: 68px;
+}}
+.st-key-sc_fab button {{
+    width: 68px; height: 68px; min-height: 68px; padding: 0;
+    border-radius: 50%; border: 2px solid #3b82f6;
+    background-color: #0f172a; background-image: {bg};
+    background-size: 125%; background-position: center; background-repeat: no-repeat;
+    box-shadow: 0 6px 20px rgba(59, 130, 246, 0.45); color: transparent;
+    transition: transform .15s ease, box-shadow .15s ease;
+}}
+.st-key-sc_fab button:hover {{
+    transform: scale(1.08); border-color: #60a5fa;
+    box-shadow: 0 8px 26px rgba(96, 165, 250, 0.6); background-color: #0f172a;
+}}
+.st-key-sc_fab button:focus, .st-key-sc_fab button:active {{
+    background-color: #0f172a; color: transparent; border-color: #60a5fa;
+}}
+.st-key-sc_fab button p {{ display: none; }}
 
-    # চ্যাট ইন্টারফেস (শুধু show_chat True হলে দেখাবে)
-    if st.session_state.get("show_chat", False):
-        with st.container():
-            st.markdown("### 🤖 অরন্যা - আপনার ট্রেডিং অ্যাসিস্ট্যান্ট")
-            
-            # চ্যাট হিস্ট্রি
-            for message in st.session_state["chat_messages"]:
-                with st.chat_message(message["role"]):
-                    st.markdown(message["content"])
+.st-key-sc_chat_window {{
+    position: fixed; bottom: 104px; right: 24px;
+    width: min(390px, calc(100vw - 32px)); z-index: 999998;
+    background: #0b1220; border: 1px solid #1e293b; border-radius: 16px;
+    padding: 12px 14px 14px 14px; box-shadow: 0 12px 40px rgba(0, 0, 0, 0.6);
+    color: #e2e8f0;
+}}
+.st-key-sc_chat_window [data-testid="stChatMessage"] {{
+    background: #111a2e; border-radius: 12px;
+}}
+.st-key-sc_chat_window h4 {{ margin: 0 0 6px 0; padding: 0; color: #e2e8f0; }}
+</style>
+""",
+        unsafe_allow_html=True,
+    )
 
-            # নতুন মেসেজ
-            if prompt := st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন..."):
-                st.session_state["chat_messages"].append({"role": "user", "content": prompt})
+def _toggle_chat() -> None:
+    st.session_state.sc_chat_open = not st.session_state.sc_chat_open
+
+def _clear_chat() -> None:
+    st.session_state.sc_chat_messages = []
+
+def _stream_reply(history: list[dict]):
+    client = _get_client()
+    if client is None:
+        yield "⚠️ Gemini API key not found. Add [gemini] api_key to Streamlit Secrets."
+        return
+
+    contents = [
+        types.Content(
+            role="user" if m["role"] == "user" else "model",
+            parts=[types.Part.from_text(text=m["content"])],
+        )
+        for m in history
+    ]
+    try:
+        stream = client.models.generate_content_stream(
+            model=MODEL_NAME,
+            contents=contents,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_PROMPT,
+                temperature=0.6,
+            ),
+        )
+        for chunk in stream:
+            if chunk.text:
+                yield chunk.text
+    except Exception as exc:
+        yield f"⚠️ AI request failed: {type(exc).__name__}"
+
+def render_chatbot_fab() -> None:
+    st.session_state.setdefault("sc_chat_open", False)
+    st.session_state.setdefault("sc_chat_messages", [])
+
+    _inject_fab_css(_icon_data_uri(str(ICON_PATH)))
+
+    with st.container(key="sc_fab"):
+        st.button(" ", key="sc_fab_btn", on_click=_toggle_chat,
+                  help="Open / close AI assistant")
+
+    if not st.session_state.sc_chat_open:
+        return
+
+    with st.container(key="sc_chat_window"):
+        head_l, head_r = st.columns([5, 1])
+        head_l.markdown("#### 🤖 অরন্যা (AI)")
+        head_r.button("🗑", key="sc_chat_clear", on_click=_clear_chat,
+                      help="Clear chat")
+
+        msg_area = st.container(height=340, border=False)
+        prompt = st.chat_input("অরন্যাকে যেকোনো প্রশ্ন করুন...", key="sc_chat_input")
+
+        with msg_area:
+            if not st.session_state.sc_chat_messages:
+                st.caption("হ্যালো! ইন্ডিকেটর, চার্ট বা অ্যাপের ফিচার নিয়ে প্রশ্ন করুন।")
+            for m in st.session_state.sc_chat_messages:
+                with st.chat_message(m["role"]):
+                    st.markdown(m["content"])
+
+            if prompt:
+                st.session_state.sc_chat_messages.append(
+                    {"role": "user", "content": prompt}
+                )
                 with st.chat_message("user"):
                     st.markdown(prompt)
-
-                api_key = None
-                try:
-                    api_key = st.secrets.get("GEMINI_API_KEY") or st.secrets["gemini"]["api_key"]
-                except Exception:
-                    api_key = None
-                
                 with st.chat_message("assistant"):
-                    if not api_key:
-                        st.error("⚠️ জেমিনাই এপিআই কী পাওয়া যায়নি। Secrets-এ সেট করুন।")
-                        return
-                    
-                    try:
-                        genai.configure(api_key=api_key)
-                        model = genai.GenerativeModel('gemini-3.5-flash-lite')
-                        
-                        user_email = st.user.email if st.user.is_logged_in else "Not Linked"
-                        watchlist = db.get_watchlist_db(user_email) if st.user.is_logged_in else []
-                        
-                        context_prompt = f"""
-                        You are Aranya (অরন্যা), an intelligent AI trading assistant for the SC Scan app.
-                        User Email: {user_email}
-                        User Watchlist: {', '.join(watchlist) if watchlist else 'Empty'}
-                        User Question: {prompt}
-                        Answer in Bengali.
-                        """
-                        
-                        with st.spinner("অরন্যা ভাবছে..."):
-                            response = model.generate_content(context_prompt)
-                            ai_reply = response.text
-                            
-                        st.markdown(ai_reply)
-                        st.session_state["chat_messages"].append({"role": "assistant", "content": ai_reply})
-                        
-                    except Exception as e:
-                        st.error(f"এরর: {e}")
+                    reply = st.write_stream(
+                        _stream_reply(st.session_state.sc_chat_messages)
+                    )
+                st.session_state.sc_chat_messages.append(
+                    {"role": "assistant", "content": reply}
+                )
 
+# ==============================================================================
+# অন্যান্য ফিচার
+# ==============================================================================
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
     if not st.user.is_logged_in: st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।"); return
@@ -491,7 +561,6 @@ def render_scan(scan: Optional[ScanState]) -> None:
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
         st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
 
-# --- নতুন ফাংশন: কয়েন ডিটেইলস ---
 def render_coin_details() -> None:
     st.markdown("### 📊 কয়েন / স্টক ডিটেইলস")
     symbol = st.text_input("সিম্বল লিখুন (যেমন: BTCUSDT বা AAPL):", key="details_symbol").upper()
@@ -519,7 +588,6 @@ def render_coin_details() -> None:
             except Exception as e:
                 st.error(f"ডিটেইলস আনা যায়নি: {e}")
 
-# --- নতুন ফাংশন: অ্যাডভান্সড রিস্ক ক্যালকুলেটর ---
 def render_risk_calculator() -> None:
     st.markdown("### 🎯 টার্গেট ও স্টপ লস ক্যালকুলেটর")
     col1, col2 = st.columns(2)
@@ -540,7 +608,6 @@ def render_risk_calculator() -> None:
         st.write(f"• আপনার পজিশন সাইজ হবে: **{position_size:.4f}** কয়েন।")
         st.write(f"• টার্গেট (১:২ রিস্ক-রিওয়ার্ড): **${entry_price + (2 * risk_per_coin) if entry_price > stop_loss else entry_price - (2 * risk_per_coin):.2f}**")
 
-# --- নতুন ফাংশন: সোশ্যাল ট্রেডিং (পাবলিক ট্রেড) ---
 def render_social_trading() -> None:
     st.markdown("### 💼 সোশ্যাল ট্রেডিং (পাবলিক ট্রেড দেখুন)")
     st.info("💡 এখানে আপনি সবার করা ট্রেডগুলো দেখতে পাবেন।")
