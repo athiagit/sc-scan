@@ -67,7 +67,7 @@ def main():
     ui.render_auth_sidebar()
     settings = ui.render_sidebar()
     
-    # ১০টি ট্যাব (চ্যাটবট এখন ফ্লোটিং)
+    # চ্যাটবট এখন ফ্লোটিং, তাই ১০টি ট্যাব
     tab_crypto, tab_stocks, tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
         t("market_crypto"), t("market_stocks"), "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং", "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড"
     ])
@@ -121,8 +121,8 @@ def main():
     with tab_paper: ui.render_paper_trading_tab()
     with tab_leaderboard: ui.render_leaderboard()
 
-    # ফ্লোটিং চ্যাটবট (সবসময় দৃশ্যমান)
-    ui.render_floating_chatbot()
+    # ফ্লোটিং চ্যাটবট লোড করা (সবসময় দৃশ্যমান)
+    ui.render_chatbot_fab()
     
     ui.render_footer()
 
