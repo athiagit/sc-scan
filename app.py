@@ -18,7 +18,7 @@ import database as db
 logger = logging.getLogger(__name__)
 
 ui.init_state()
-st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="expanded")
+st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="collapsed")
 
 SCAN_KEY = "scan"
 
@@ -124,20 +124,25 @@ def main():
     ui.inject_styles()
     ui.render_top_bar()
 
+    # After Google OAuth: save pending terms
     if st.user.is_logged_in:
         db.ensure_user(st.user.email)
+        if st.session_state.get("terms_pending"):
+            db.accept_terms(st.user.email)
+            st.session_state.terms_pending = False
 
-    ui.render_sidebar()
-
+    # If logged in but terms not accepted → force acceptance page
     if st.user.is_logged_in and not db.terms_accepted(st.user.email):
-        ui.render_terms_page()
+        ui.render_terms_accept_page()
         ui.render_chatbot_fab()
         return
 
     page = st.session_state.get("page", "home")
 
-    if page == "home":
-        render_home_page()
+    if page == "login":
+        ui.render_login_page()
+    elif page == "terms_read":
+        ui.render_terms_read_page()
     elif page == "profile":
         ui.render_profile()
     elif page == "helpdesk":
