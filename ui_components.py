@@ -60,25 +60,25 @@ SYSTEM_PROMPT = (
 
 TERMS_TEXT = """
 ### ১. আর্থিক পরামর্শ নয়
-SC Scan শুধু শিক্ষা ও তথ্যের উদ্দেশ্যে তৈরি। এটি কোনো আর্থিক, বিনিয়োগ বা ট্রেডিং পরামর্শ নয়। অ্যাপের কোনো সিগন্যাল, স্কোর বা AI বিশ্লেষণ ক্রয়-বিক্রয়ের নির্দেশ নয়।
+SC Scan শুধু শিক্ষা ও তথ্যের উদ্দেশ্যে তৈরি। এটি কোনো আর্থিক, বিনিয়োগ বা ট্রেডিং পরামর্শ নয়।
 
 ### ২. ঝুঁকি
-ট্রেডিং ও ক্রিপ্টো বিনিয়োগে মূলধন হারানোর ঝুঁকি রয়েছে। আপনি আপনার নিজের গবেষণা ও দায়িত্বে সিদ্ধান্ত নেবেন।
+ট্রেডিং ও ক্রিপ্টো বিনিয়োগে মূলধন হারানোর ঝুঁকি রয়েছে। সিদ্ধান্ত আপনার নিজের দায়িত্বে।
 
 ### ৩. AI-এর সীমাবদ্ধতা
-AI বিশ্লেষণ ভুল, অসম্পূর্ণ বা বিভ্রান্তিকর হতে পারে। এটি চূড়ান্ত সিদ্ধান্তের ভিত্তি হিসেবে ব্যবহার করবেন না।
+AI বিশ্লেষণ ভুল বা অসম্পূর্ণ হতে পারে। চূড়ান্ত সিদ্ধান্তের ভিত্তি হিসেবে ব্যবহার করবেন না।
 
 ### ৪. ডেটা সুরক্ষা
-আপনার ইমেইল, ওয়াচলিস্ট, জার্নাল ও API কী এনক্রিপ্টেড ডেটাবেসে সংরক্ষিত থাকে। API কী Fernet এনক্রিপশনে রাখা হয়। আমরা আপনার তথ্য তৃতীয় পক্ষের কাছে বিক্রি করি না।
+ইমেইল, ওয়াচলিস্ট, জার্নাল ও API কী এনক্রিপ্টেড ডেটাবেসে সংরক্ষিত। API কী Fernet এনক্রিপশনে রাখা হয়। আপনার তথ্য তৃতীয় পক্ষের কাছে বিক্রি করা হয় না।
 
 ### ৫. তৃতীয় পক্ষের সেবা
-মার্কেট ডেটা Binance, Yahoo Finance, Alternative.me ও CryptoCompare থেকে আসে। AI সেবা Google Gemini থেকে আসে। এদের নিজস্ব নিয়ম প্রযোজ্য।
+Binance, Yahoo Finance, Alternative.me, CryptoCompare, Google Gemini — এদের নিজস্ব নিয়ম প্রযোজ্য।
 
 ### ৬. অ্যাকাউন্ট
-Google লগইন ব্যবহার করে অ্যাকাউন্ট তৈরি হয়। আপনি যেকোনো সময় লগআউট করতে পারেন।
+Google লগইন দিয়ে অ্যাকাউন্ট তৈরি হয়। যেকোনো সময় লগআউট করা যায়।
 
 ### ৭. দায়মুক্তি
-অ্যাপের ব্যবহার থেকে সরাসরি বা পরোক্ষ কোনো ক্ষতির জন্য ডেভেলপার দায়ী থাকবেন না।
+অ্যাপ ব্যবহার থেকে সরাসরি বা পরোক্ষ কোনো ক্ষতির জন্য ডেভেলপার দায়ী নন।
 """
 
 
@@ -202,9 +202,11 @@ def _map_cells(styler, func: Callable, subset: List[str]):
 
 def style_results_frame(frame: pd.DataFrame):
     c = _columns()
+
     def signal_cells(row: pd.Series) -> List[str]:
         css = _SIGNAL_CSS[signal_from_score(int(row[c["score"]]))]
         return [css if name in (c["signal"], c["score"]) else "" for name in row.index]
+
     styler = frame.style.format({
         c["price"]: format_price, c["sma"]: format_price,
         c["change"]: lambda v: f"{v:+.2f}%",
@@ -229,12 +231,11 @@ def inject_styles() -> None:
     .stApp { background-color: #0b0e14; color: #e2e8f0; }
     div.css-1r6slb0, div.stTabs { background-color: #151a24; border-radius: 15px; padding: 15px; border: 1px solid #2a3441; }
     .stButton>button { background-color: #6366f1; color: white; border-radius: 10px; }
-    [data-testid="stSidebar"] { background-color: #151a24; }
+    [data-testid="stSidebar"] { display: none; }
     .top-card { background-color: #1e2532; padding: 15px; border-radius: 10px; border-left: 5px solid #10b981; margin-bottom: 10px; }
     .top-card.sell { border-left-color: #ef4444; }
     .top-card.neutral { border-left-color: #f59e0b; }
 
-    /* Top-right bar */
     .st-key-top_bar {
         position: fixed; top: 8px; right: 12px; z-index: 999997;
         background: #151a24; border: 1px solid #2a3441; border-radius: 12px;
@@ -260,12 +261,61 @@ def _go(page: str) -> None:
     st.rerun()
 
 
+def _back_button(target: str = "home", label: str = "← হোমে ফিরুন") -> None:
+    if st.button(label, key=f"back_{st.session_state.page}_to_{target}"):
+        _go(target)
+
+
 # ---------------------------------------------------------------------------
-# Top-right bar (language + login/profile)
+# Top bar
 # ---------------------------------------------------------------------------
+def _render_profile_popover() -> None:
+    prof = db.get_user_profile(st.user.email)
+    name = prof.get("display_name") or st.user.name
+
+    picture = None
+    try:
+        picture = getattr(st.user, "picture", None)
+    except Exception:
+        picture = None
+
+    with st.popover(f"👤 {name} ▼", use_container_width=True):
+        if picture:
+            try:
+                st.image(picture, width=60)
+            except Exception:
+                pass
+        st.markdown(f"**{name}**")
+        st.caption(st.user.email)
+
+        if st.button("✏️ প্রোফাইল এডিট", key="pop_profile_edit", use_container_width=True):
+            _go("profile")
+
+        st.divider()
+
+        if st.button("📚 হেল্পডেস্ক", key="pop_help", use_container_width=True):
+            _go("helpdesk")
+        if st.button("🆘 সাপোর্ট", key="pop_support", use_container_width=True):
+            _go("support")
+        if st.button("🔐 প্রাইভেসি পলিসি", key="pop_privacy", use_container_width=True):
+            _go("privacy")
+        if st.button("👨‍💻 ডেভেলপার পরিচিতি", key="pop_dev", use_container_width=True):
+            _go("developer")
+
+        if st.user.email.lower() == ADMIN_EMAIL:
+            st.divider()
+            if st.button("🛠️ অ্যাডমিন প্যানেল", key="pop_admin", use_container_width=True):
+                _go("admin")
+
+        st.divider()
+        if st.button("লগআউট", key="pop_logout", use_container_width=True):
+            st.logout()
+            st.rerun()
+
+
 def render_top_bar() -> None:
     with st.container(key="top_bar"):
-        col1, col2 = st.columns([1, 1])
+        col1, col2 = st.columns([1, 1.4])
         with col1:
             st.radio(
                 "ভাষা",
@@ -276,111 +326,11 @@ def render_top_bar() -> None:
                 label_visibility="collapsed",
             )
         with col2:
-            if not st.user.is_logged_in:
+            if st.user.is_logged_in:
+                _render_profile_popover()
+            else:
                 if st.button("🔴 লগইন", key="top_login_btn"):
-                    st.login()
-            else:
-                if st.button("👤 প্রোফাইল", key="top_profile_btn"):
-                    _go("profile")
-
-
-# ---------------------------------------------------------------------------
-# Sidebar
-# ---------------------------------------------------------------------------
-def render_sidebar() -> None:
-    with st.sidebar:
-        if st.user.is_logged_in:
-            picture = None
-            try:
-                picture = getattr(st.user, "picture", None)
-            except Exception:
-                picture = None
-
-            if picture:
-                try:
-                    st.image(picture, width=72)
-                except Exception:
-                    st.markdown("### 👤")
-            else:
-                st.markdown("### 👤")
-
-            prof = db.get_user_profile(st.user.email)
-            display_name = prof.get("display_name") or st.user.name
-            st.markdown(f"**{display_name}**")
-            st.caption(st.user.email)
-
-            if st.button("✏️ প্রোফাইল এডিট", key="sb_profile", use_container_width=True):
-                _go("profile")
-
-            st.divider()
-
-            if st.button("📚 হেল্পডেস্ক", key="sb_help", use_container_width=True):
-                _go("helpdesk")
-            if st.button("🆘 সাপোর্ট", key="sb_support", use_container_width=True):
-                _go("support")
-            if st.button("🔐 প্রাইভেসি পলিসি", key="sb_privacy", use_container_width=True):
-                _go("privacy")
-            if st.button("👨‍💻 ডেভেলপার পরিচিতি", key="sb_dev", use_container_width=True):
-                _go("developer")
-
-            if st.user.email.lower() == ADMIN_EMAIL:
-                st.divider()
-                if st.button("🛠️ অ্যাডমিন প্যানেল", key="sb_admin", use_container_width=True):
-                    _go("admin")
-
-            st.divider()
-            if st.button("লগআউট", key="sb_logout", use_container_width=True):
-                st.logout()
-                st.rerun()
-        else:
-            st.markdown("### 👤 একাউন্ট")
-            st.info("লগইন করতে উপরে ডানদিকের 'লগইন' বাটনে ক্লিক করুন।")
-
-        if st.session_state.get("page", "home") != "home":
-            st.divider()
-            if st.button("🏠 হোমে ফিরুন", key="sb_home", use_container_width=True):
-                _go("home")
-
-
-# ---------------------------------------------------------------------------
-# Home controls
-# ---------------------------------------------------------------------------
-def render_home_controls() -> Settings:
-    st.markdown("# Welcome")
-    st.markdown("### Stock & crypto scan")
-
-    col1, col2 = st.columns(2)
-    with col1:
-        market = st.selectbox(t("market"), options=list(MARKETS), format_func=_market_label, key="market")
-    timeframes = CRYPTO_TIMEFRAMES if market == MARKET_CRYPTO else STOCK_TIMEFRAMES
-    with col2:
-        timeframe = st.selectbox(
-            t("timeframe"), options=timeframes,
-            index=timeframes.index(DEFAULT_TIMEFRAME) if DEFAULT_TIMEFRAME in timeframes else 0,
-            key=f"timeframe_{market}",
-        )
-
-    defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
-
-    if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"):
-        st.session_state[f"symbols_{market}"] = defaults
-
-    selected = st.multiselect(
-        t("symbols"), options=defaults, max_selections=MAX_SYMBOLS_PER_SCAN,
-        key=f"symbols_{market}",
-    )
-    custom_text = st.text_input(t("custom_symbol"), key=f"custom_{market}")
-    skip_open = st.checkbox(t("skip_open_candle"), key="skip_open_candle")
-    symbols = merge_symbols(selected, parse_custom_symbols(custom_text))
-
-    return Settings(
-        market=market,
-        timeframe=timeframe,
-        symbols=symbols,
-        skip_open_candle=bool(skip_open),
-        provider=None,
-        ai_status=True,
-    )
+                    _go("login")
 
 
 # ---------------------------------------------------------------------------
@@ -554,21 +504,96 @@ def render_chatbot_fab() -> None:
 
 
 # ---------------------------------------------------------------------------
+# Home controls (Welcome + Stock & crypto scan)
+# ---------------------------------------------------------------------------
+def render_home_controls() -> Settings:
+    st.markdown("# Welcome")
+    st.markdown("### Stock & crypto scan")
+
+    col1, col2 = st.columns(2)
+    with col1:
+        market = st.selectbox(t("market"), options=list(MARKETS), format_func=_market_label, key="market")
+    timeframes = CRYPTO_TIMEFRAMES if market == MARKET_CRYPTO else STOCK_TIMEFRAMES
+    with col2:
+        timeframe = st.selectbox(
+            t("timeframe"), options=timeframes,
+            index=timeframes.index(DEFAULT_TIMEFRAME) if DEFAULT_TIMEFRAME in timeframes else 0,
+            key=f"timeframe_{market}",
+        )
+
+    defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
+
+    if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"):
+        st.session_state[f"symbols_{market}"] = defaults
+
+    selected = st.multiselect(
+        t("symbols"), options=defaults, max_selections=MAX_SYMBOLS_PER_SCAN,
+        key=f"symbols_{market}",
+    )
+    custom_text = st.text_input(t("custom_symbol"), key=f"custom_{market}")
+    skip_open = st.checkbox(t("skip_open_candle"), key="skip_open_candle")
+    symbols = merge_symbols(selected, parse_custom_symbols(custom_text))
+
+    return Settings(
+        market=market,
+        timeframe=timeframe,
+        symbols=symbols,
+        skip_open_candle=bool(skip_open),
+        provider=None,
+        ai_status=True,
+    )
+
+
+# ---------------------------------------------------------------------------
 # Pages
 # ---------------------------------------------------------------------------
-def render_terms_page() -> None:
+def render_login_page() -> None:
+    _back_button("home", "← হোমে ফিরুন")
+
+    st.markdown("# 🔐 লগইন")
+    st.markdown("SC Scan ব্যবহার করতে গুগল দিয়ে লগইন করুন।")
+
+    terms_check = st.checkbox(
+        "আমি শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
+        key="login_terms_check",
+    )
+
+    col1, col2 = st.columns(2)
+    with col1:
+        if st.button("📜 শর্তাবলী পড়ুন", key="login_read_terms", use_container_width=True):
+            _go("terms_read")
+    with col2:
+        if st.button("🔴 Google দিয়ে লগইন", disabled=not terms_check,
+                     key="login_google_btn", use_container_width=True):
+            st.session_state.terms_pending = True
+            st.login()
+
+
+def render_terms_read_page() -> None:
+    _back_button("login", "← লগইনে ফিরুন")
+
     st.markdown("# 📜 শর্তাবলী ও নীতিমালা")
     st.markdown(TERMS_TEXT)
-    agree = st.checkbox("আমি উপরের সব শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।", key="terms_check")
-    if st.button("সাইনআপ সম্পন্ন করুন", key="terms_accept", disabled=not agree):
+
+
+def render_terms_accept_page() -> None:
+    st.markdown("# 📜 শর্তাবলী মেনে নিন")
+    st.markdown(TERMS_TEXT)
+
+    terms_check = st.checkbox(
+        "আমি উপরের শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
+        key="accept_terms_check",
+    )
+    if st.button("সাইনআপ সম্পন্ন করুন", disabled=not terms_check, key="accept_terms_btn"):
         if db.accept_terms(st.user.email):
             st.success("ধন্যবাদ! এখন অ্যাপ ব্যবহার করতে পারবেন।")
-            st.rerun()
+            _go("home")
         else:
-            st.error("সেভ করা যায়নি। আবার চেষ্টা করুন।")
+            st.error("সেভ করা যায়নি।")
 
 
 def render_profile() -> None:
+    _back_button("home", "← হোমে ফিরুন")
     st.markdown("# 👤 প্রোফাইল")
     if not st.user.is_logged_in:
         st.warning("প্রোফাইল দেখতে লগইন করুন।")
@@ -614,28 +639,28 @@ def render_profile() -> None:
 
 
 def render_helpdesk() -> None:
+    _back_button("home", "← হোমে ফিরুন")
     st.markdown("# 📚 হেল্পডেস্ক")
     st.markdown("""
 **SC Scan কী?**
 SC Scan একটি ট্রেডিং ড্যাশবোর্ড যেখানে ক্রিপ্টো ও US স্টক এক ক্লিকে স্ক্যান করা যায়।
 
 **কী কী করা যায়:**
-- **Welcome / Stock & crypto scan:** মার্কেট (ক্রিপ্টো/স্টক), টাইমফ্রেম ও সিম্বল সিলেক্ট করে "স্ক্যান করুন"।
-- **টপ ৫ সাজেশন:** স্ক্যানের পর স্কোর অনুযায়ী সেরা ৫টি সিম্বল।
+- **Stock & crypto scan:** মার্কেট (ক্রিপ্টো/স্টক), টাইমফ্রেম ও সিম্বল সিলেক্ট করে "স্ক্যান করুন"।
+- **টপ ৫ সাজেশন:** স্কোর অনুযায়ী সেরা ৫টি সিম্বল।
 - **TradingView চার্ট:** টপ সিম্বলের লাইভ চার্ট।
 - **AI বিশ্লেষণ:** স্ক্যানের পর বাটনে ক্লিক করলে Gemini দিয়ে বিশ্লেষণ (আপনার API কী দরকার)।
-- **কয়েন ডিটেইলস:** যেকোনো সিম্বলের ২৪ঘ ডেটা।
-- **রিস্ক ক্যালকুলেটর:** পজিশন সাইজ, স্টপ লস ও টার্গেট হিসাব।
-- **ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেডিং, সোশ্যাল ট্রেডিং, লিডারবোর্ড।**
+- **কয়েন ডিটেইলস, রিস্ক ক্যালকুলেটর, ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেডিং, সোশ্যাল ট্রেডিং, লিডারবোর্ড।**
 - **টেলিগ্রাম বট:** `@sc_scanbot`-এ `/link আপনার_ইমেইল` দিলে প্রাইস অ্যালার্ট পাবেন।
 
-**কিছু না পেলে:** সাইডবারের **সাপোর্ট** থেকে মেসেজ পাঠান; ডেভেলপার দেখে সমাধান দেবেন।
+**কিছু না পেলে:** সাপোর্টে মেসেজ পাঠান; ডেভেলপার দেখে সমাধান দেবেন।
 
 **API কী:** https://aistudio.google.com/app/apikey
 """)
 
 
 def render_support() -> None:
+    _back_button("home", "← হোমে ফিরুন")
     st.markdown("# 🆘 সাপোর্ট")
     if not st.user.is_logged_in:
         st.warning("সাপোর্টে মেসেজ পাঠাতে লগইন করুন।")
@@ -663,6 +688,7 @@ def render_support() -> None:
 
 
 def render_privacy() -> None:
+    _back_button("home", "← হোমে ফিরুন")
     st.markdown("# 🔐 প্রাইভেসি পলিসি")
     st.markdown("""
 - **কী সংরক্ষণ করি:** ইমেইল, নাম (ঐচ্ছিক), ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেড, সোশ্যাল ট্রেড, টেলিগ্রাম লিংক, Gemini API কী (এনক্রিপ্টেড)।
@@ -674,7 +700,8 @@ def render_privacy() -> None:
 
 
 def render_developer() -> None:
-    st.markdown(f"# 👨‍💻 ডেভেলপার পরিচিতি")
+    _back_button("home", "← হোমে ফিরুন")
+    st.markdown("# 👨‍💻 ডেভেলপার পরিচিতি")
     st.markdown(f"## {DEV_NAME}")
     st.markdown(DEV_BIO)
     st.markdown("### লিংক")
@@ -683,6 +710,7 @@ def render_developer() -> None:
 
 
 def render_admin() -> None:
+    _back_button("home", "← হোমে ফিরুন")
     st.markdown("# 🛠️ অ্যাডমিন প্যানেল")
     if not st.user.is_logged_in or st.user.email.lower() != ADMIN_EMAIL:
         st.warning("এই পেজ শুধু অ্যাডমিনের জন্য।")
@@ -704,7 +732,7 @@ def render_admin() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Existing feature tabs (unchanged)
+# Existing feature tabs (unchanged behavior)
 # ---------------------------------------------------------------------------
 def render_watchlist_tab() -> None:
     st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
@@ -909,16 +937,14 @@ def render_scan(scan: Optional[ScanState]) -> None:
     st.divider()
     st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
     if scan.results:
-        counts = {sig: sum(1 for r in scan.results if r.signal == sig) for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
+        counts = {sig: sum(1 for r in scan.results if r.signal == sig)
+                  for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
         columns = st.columns(3)
         for column, sig in zip(columns, (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)):
             column.metric(f"{_SIGNAL_EMOJI[sig]} {t(f'signal_{sig}')}", counts[sig])
         st.dataframe(style_results_frame(build_results_frame(scan.results)), hide_index=True)
 
 
-# ---------------------------------------------------------------------------
-# AI analysis (uses the user's saved Gemini key)
-# ---------------------------------------------------------------------------
 def render_ai_analysis(scan: Optional[ScanState]) -> None:
     st.divider()
     st.markdown("### 🤖 AI বিশ্লেষণ")
@@ -944,7 +970,7 @@ def render_ai_analysis(scan: Optional[ScanState]) -> None:
 
         prompt = (
             "You are Aranya (অরন্যা), an AI trading assistant for the SC Scan app. "
-            "নিচের স্ক্যান ফলাফল দেখে বাংলায় সংক্ষিপ্ত বিশ্লেষণ দাও (প্রতি সিম্বলে ১-২ লাইন, শেষে একটি সারসংক্ষেপ)। "
+            "নিচের স্ক্যান ফলাফল দেখে বাংলায় সংক্ষিপ্ত বিশ্লেষণ দাও। "
             "এটি আর্থিক পরামর্শ নয় বলে একটি ছোট সতর্কতা যোগ করো।\n\n" + "\n".join(lines)
         )
 
@@ -958,9 +984,6 @@ def render_ai_analysis(scan: Optional[ScanState]) -> None:
             st.error(f"AI বিশ্লেষণ ব্যর্থ: {type(e).__name__}")
 
 
-# ---------------------------------------------------------------------------
-# Coin details / Risk / Social (unchanged)
-# ---------------------------------------------------------------------------
 def render_coin_details() -> None:
     st.markdown("### 📊 কয়েন / স্টক ডিটেইলস")
     symbol = st.text_input("সিম্বল লিখুন (যেমন: BTCUSDT বা AAPL):", key="details_symbol").upper()
