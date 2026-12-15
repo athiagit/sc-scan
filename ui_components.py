@@ -38,12 +38,6 @@ ICON_PATH = Path(__file__).parent / "bot_icon.png"
 
 ADMIN_EMAIL = "sohagathia@gmail.com"
 DEV_NAME = "Sohag Athia"
-DEV_BIO = (
-    "Python Developer | AI Enthusiast | Creator of SC Scan. "
-    "I build intelligent, data-driven web applications with a focus on FinTech and AI. "
-    "SC Scan is my attempt to make market analysis simple for everyday traders through "
-    "clean architecture, automated testing and a smooth user experience."
-)
 DEV_LINKS = {
     "Facebook": "https://facebook.com/athia.me",
     "GitHub": "https://github.com/athiagit",
@@ -58,7 +52,7 @@ SYSTEM_PROMPT = (
     "profits, and remind users that trading involves risk."
 )
 
-TERMS_TEXT = """
+TERMS_TEXT_BN = """
 ### ১. আর্থিক পরামর্শ নয়
 SC Scan শুধু শিক্ষা ও তথ্যের উদ্দেশ্যে তৈরি। এটি কোনো আর্থিক, বিনিয়োগ বা ট্রেডিং পরামর্শ নয়।
 
@@ -80,6 +74,33 @@ Google লগইন দিয়ে অ্যাকাউন্ট তৈরি 
 ### ৭. দায়মুক্তি
 অ্যাপ ব্যবহার থেকে সরাসরি বা পরোক্ষ কোনো ক্ষতির জন্য ডেভেলপার দায়ী নন।
 """
+
+TERMS_TEXT_EN = """
+### 1. Not financial advice
+SC Scan is for education and information only. It is not financial, investment or trading advice.
+
+### 2. Risk
+Trading and crypto investing carry the risk of losing capital. Decisions are your own responsibility.
+
+### 3. AI limitations
+AI analysis can be wrong or incomplete. Do not use it as the sole basis for decisions.
+
+### 4. Data protection
+Email, watchlist, journal and API key are stored in an encrypted database. API keys are kept with Fernet encryption. We do not sell your data.
+
+### 5. Third-party services
+Binance, Yahoo Finance, Alternative.me, CryptoCompare, Google Gemini — their own terms apply.
+
+### 6. Account
+Account is created via Google login. You can log out anytime.
+
+### 7. Disclaimer
+The developer is not liable for any direct or indirect loss from using the app.
+"""
+
+
+def _terms_text() -> str:
+    return TERMS_TEXT_BN if get_lang() == "bn" else TERMS_TEXT_EN
 
 
 @dataclass(frozen=True)
@@ -243,6 +264,14 @@ def inject_styles() -> None:
     }
     .st-key-top_bar .stButton>button { width: auto; padding: 4px 12px; font-size: 13px; }
     .st-key-top_bar [data-testid="stRadio"] label { font-size: 13px; }
+
+    .st-key-menu_bar {
+        position: fixed; top: 8px; left: 12px; z-index: 999997;
+    }
+    .st-key-menu_bar .stButton>button {
+        width: auto; padding: 4px 12px; font-size: 20px;
+        background: #151a24; border: 1px solid #2a3441;
+    }
     </style>
     """, unsafe_allow_html=True)
 
@@ -261,13 +290,50 @@ def _go(page: str) -> None:
     st.rerun()
 
 
-def _back_button(target: str = "home", label: str = "← হোমে ফিরুন") -> None:
-    if st.button(label, key=f"back_{st.session_state.page}_to_{target}"):
+def _back_button(target: str = "home", label_key: str = "back_home") -> None:
+    if st.button(t(label_key), key=f"back_{st.session_state.page}_to_{target}"):
         _go(target)
 
 
 # ---------------------------------------------------------------------------
-# Top bar
+# Left-top hamburger menu (fixed on every page)
+# ---------------------------------------------------------------------------
+def render_menu_bar() -> None:
+    with st.container(key="menu_bar"):
+        with st.popover("☰", use_container_width=False):
+            if st.user.is_logged_in:
+                prof = db.get_user_profile(st.user.email)
+                name = prof.get("display_name") or st.user.name
+                st.markdown(f"**{name}**")
+                st.caption(st.user.email)
+
+                if st.button(f"✏️ {t('profile_edit')}", key="menu_profile", use_container_width=True):
+                    _go("profile")
+                st.divider()
+
+            if st.button(f"📚 {t('helpdesk_title')}", key="menu_help", use_container_width=True):
+                _go("helpdesk")
+            if st.button(f"🆘 {t('support_title')}", key="menu_support", use_container_width=True):
+                _go("support")
+            if st.button(f"🔐 {t('privacy_title')}", key="menu_privacy", use_container_width=True):
+                _go("privacy")
+            if st.button(f"👨‍💻 {t('developer_title')}", key="menu_dev", use_container_width=True):
+                _go("developer")
+
+            if st.user.is_logged_in and st.user.email.lower() == ADMIN_EMAIL:
+                st.divider()
+                if st.button(f"🛠️ {t('admin_title')}", key="menu_admin", use_container_width=True):
+                    _go("admin")
+
+            if st.user.is_logged_in:
+                st.divider()
+                if st.button(f"🚪 {t('logout_btn')}", key="menu_logout", use_container_width=True):
+                    st.logout()
+                    st.rerun()
+
+
+# ---------------------------------------------------------------------------
+# Right-top language + profile
 # ---------------------------------------------------------------------------
 def _render_profile_popover() -> None:
     prof = db.get_user_profile(st.user.email)
@@ -288,27 +354,10 @@ def _render_profile_popover() -> None:
         st.markdown(f"**{name}**")
         st.caption(st.user.email)
 
-        if st.button("✏️ প্রোফাইল এডিট", key="pop_profile_edit", use_container_width=True):
+        if st.button(f"✏️ {t('profile_edit')}", key="pop_profile_edit", use_container_width=True):
             _go("profile")
-
         st.divider()
-
-        if st.button("📚 হেল্পডেস্ক", key="pop_help", use_container_width=True):
-            _go("helpdesk")
-        if st.button("🆘 সাপোর্ট", key="pop_support", use_container_width=True):
-            _go("support")
-        if st.button("🔐 প্রাইভেসি পলিসি", key="pop_privacy", use_container_width=True):
-            _go("privacy")
-        if st.button("👨‍💻 ডেভেলপার পরিচিতি", key="pop_dev", use_container_width=True):
-            _go("developer")
-
-        if st.user.email.lower() == ADMIN_EMAIL:
-            st.divider()
-            if st.button("🛠️ অ্যাডমিন প্যানেল", key="pop_admin", use_container_width=True):
-                _go("admin")
-
-        st.divider()
-        if st.button("লগআউট", key="pop_logout", use_container_width=True):
+        if st.button(f"🚪 {t('logout_btn')}", key="pop_logout", use_container_width=True):
             st.logout()
             st.rerun()
 
@@ -318,7 +367,7 @@ def render_top_bar() -> None:
         col1, col2 = st.columns([1, 1.4])
         with col1:
             st.radio(
-                "ভাষা",
+                t("language"),
                 options=list(SUPPORTED_LANGS),
                 format_func=lambda code: SUPPORTED_LANGS[code],
                 key="lang",
@@ -329,7 +378,7 @@ def render_top_bar() -> None:
             if st.user.is_logged_in:
                 _render_profile_popover()
             else:
-                if st.button("🔴 লগইন", key="top_login_btn"):
+                if st.button(f"🔴 {t('login_btn')}", key="top_login_btn"):
                     _go("login")
 
 
@@ -356,7 +405,7 @@ def render_tradingview_chart(symbol: str):
 
 
 # ---------------------------------------------------------------------------
-# Floating chat (FAB)
+# Floating chat FAB (unchanged)
 # ---------------------------------------------------------------------------
 @st.cache_resource(show_spinner=False)
 def _icon_data_uri(path: str, size: int = 160) -> str:
@@ -504,7 +553,7 @@ def render_chatbot_fab() -> None:
 
 
 # ---------------------------------------------------------------------------
-# Home controls (Welcome + Stock & crypto scan)
+# Home controls
 # ---------------------------------------------------------------------------
 def render_home_controls() -> Settings:
     st.markdown("# Welcome")
@@ -523,7 +572,8 @@ def render_home_controls() -> Settings:
 
     defaults = DEFAULT_CRYPTO_SYMBOLS if market == MARKET_CRYPTO else DEFAULT_STOCK_SYMBOLS
 
-    if st.button("সব সিম্বল সিলেক্ট করুন", key=f"select_all_{market}"):
+    if st.button("সব সিম্বল সিলেক্ট করুন" if get_lang() == "bn" else "Select all symbols",
+                 key=f"select_all_{market}"):
         st.session_state[f"symbols_{market}"] = defaults
 
     selected = st.multiselect(
@@ -548,184 +598,158 @@ def render_home_controls() -> Settings:
 # Pages
 # ---------------------------------------------------------------------------
 def render_login_page() -> None:
-    _back_button("home", "← হোমে ফিরুন")
+    _back_button("home", "back_home")
 
-    st.markdown("# 🔐 লগইন")
-    st.markdown("SC Scan ব্যবহার করতে গুগল দিয়ে লগইন করুন।")
+    st.markdown(f"# {t('login_page_title')}")
+    st.markdown(t("login_page_desc"))
 
-    terms_check = st.checkbox(
-        "আমি শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
-        key="login_terms_check",
-    )
+    terms_check = st.checkbox(t("login_terms_checkbox"), key="login_terms_check")
 
     col1, col2 = st.columns(2)
     with col1:
-        if st.button("📜 শর্তাবলী পড়ুন", key="login_read_terms", use_container_width=True):
+        if st.button(t("login_read_terms"), key="login_read_terms", use_container_width=True):
             _go("terms_read")
     with col2:
-        if st.button("🔴 Google দিয়ে লগইন", disabled=not terms_check,
+        if st.button(t("login_google"), disabled=not terms_check,
                      key="login_google_btn", use_container_width=True):
             st.session_state.terms_pending = True
             st.login()
 
 
 def render_terms_read_page() -> None:
-    _back_button("login", "← লগইনে ফিরুন")
-
-    st.markdown("# 📜 শর্তাবলী ও নীতিমালা")
-    st.markdown(TERMS_TEXT)
+    _back_button("login", "back_login")
+    st.markdown(f"# {t('terms_page_title')}")
+    st.markdown(_terms_text())
 
 
 def render_terms_accept_page() -> None:
-    st.markdown("# 📜 শর্তাবলী মেনে নিন")
-    st.markdown(TERMS_TEXT)
+    st.markdown(f"# {t('terms_accept_title')}")
+    st.markdown(_terms_text())
 
-    terms_check = st.checkbox(
-        "আমি উপরের শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
-        key="accept_terms_check",
-    )
-    if st.button("সাইনআপ সম্পন্ন করুন", disabled=not terms_check, key="accept_terms_btn"):
+    terms_check = st.checkbox(t("terms_accept_checkbox"), key="accept_terms_check")
+    if st.button(t("terms_accept_btn"), disabled=not terms_check, key="accept_terms_btn"):
         if db.accept_terms(st.user.email):
-            st.success("ধন্যবাদ! এখন অ্যাপ ব্যবহার করতে পারবেন।")
+            st.success(t("terms_accepted_msg"))
             _go("home")
         else:
-            st.error("সেভ করা যায়নি।")
+            st.error(t("terms_accept_failed"))
 
 
 def render_profile() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 👤 প্রোফাইল")
+    _back_button("home", "back_home")
+    st.markdown(f"# 👤 {t('profile_title')}")
     if not st.user.is_logged_in:
-        st.warning("প্রোফাইল দেখতে লগইন করুন।")
+        st.warning(t("support_login_needed"))
         return
 
     prof = db.get_user_profile(st.user.email)
     current_name = prof.get("display_name") or st.user.name
     st.caption(st.user.email)
 
-    st.subheader("নাম")
-    new_name = st.text_input("আপনার নাম", value=current_name, key="prof_name")
-    if st.button("নাম সেভ করুন", key="prof_name_save"):
+    st.subheader(t("profile_name"))
+    new_name = st.text_input(t("profile_name"), value=current_name, key="prof_name")
+    if st.button(t("profile_name_save"), key="prof_name_save"):
         if new_name.strip():
             if db.set_display_name(st.user.email, new_name.strip()):
-                st.success("নাম সেভ হয়েছে।")
+                st.success(t("profile_name_saved"))
                 st.rerun()
             else:
-                st.error("সেভ করা যায়নি।")
+                st.error(t("profile_api_key_save_failed"))
+        else:
+            st.warning(t("profile_name_missing"))
 
     st.divider()
-    st.subheader("🔑 Gemini API কী")
+    st.subheader(f"🔑 {t('profile_api_key')}")
 
     if not db.encryption_available():
-        st.warning("এনক্রিপশন কী সেট করা নেই। Streamlit Secrets-এ [encryption] fernet_key যোগ করুন।")
+        st.warning(t("encryption_missing"))
 
     if prof.get("gemini_api_key"):
-        st.success("আপনার API কী সেভ করা আছে ✅")
+        st.success(t("profile_api_key_exists"))
     else:
-        st.info("এখনো কোনো API কী সেভ করা হয়নি।")
+        st.info(t("profile_api_key_missing"))
 
-    st.caption("API কী কোথায় পাবেন? https://aistudio.google.com/app/apikey")
+    st.caption(t("profile_api_key_hint"))
 
-    key_input = st.text_input("নতুন Gemini API কী", type="password", key="prof_api_key")
-    if st.button("API কী সেভ করুন", key="prof_api_save"):
+    key_input = st.text_input(t("profile_api_key_placeholder"), type="password", key="prof_api_key")
+    if st.button(t("profile_api_key_save"), key="prof_api_save"):
         if key_input.strip():
             if db.save_gemini_api_key(st.user.email, key_input.strip()):
-                st.success("API কী সেভ হয়েছে।")
+                st.success(t("profile_api_key_saved"))
                 st.rerun()
             else:
-                st.error("সেভ করা যায়নি।")
+                st.error(t("profile_api_key_save_failed"))
         else:
-            st.warning("আগে কী লিখুন।")
+            st.warning(t("profile_api_missing"))
 
 
 def render_helpdesk() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 📚 হেল্পডেস্ক")
-    st.markdown("""
-**SC Scan কী?**
-SC Scan একটি ট্রেডিং ড্যাশবোর্ড যেখানে ক্রিপ্টো ও US স্টক এক ক্লিকে স্ক্যান করা যায়।
-
-**কী কী করা যায়:**
-- **Stock & crypto scan:** মার্কেট (ক্রিপ্টো/স্টক), টাইমফ্রেম ও সিম্বল সিলেক্ট করে "স্ক্যান করুন"।
-- **টপ ৫ সাজেশন:** স্কোর অনুযায়ী সেরা ৫টি সিম্বল।
-- **TradingView চার্ট:** টপ সিম্বলের লাইভ চার্ট।
-- **AI বিশ্লেষণ:** স্ক্যানের পর বাটনে ক্লিক করলে Gemini দিয়ে বিশ্লেষণ (আপনার API কী দরকার)।
-- **কয়েন ডিটেইলস, রিস্ক ক্যালকুলেটর, ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেডিং, সোশ্যাল ট্রেডিং, লিডারবোর্ড।**
-- **টেলিগ্রাম বট:** `@sc_scanbot`-এ `/link আপনার_ইমেইল` দিলে প্রাইস অ্যালার্ট পাবেন।
-
-**কিছু না পেলে:** সাপোর্টে মেসেজ পাঠান; ডেভেলপার দেখে সমাধান দেবেন।
-
-**API কী:** https://aistudio.google.com/app/apikey
-""")
+    _back_button("home", "back_home")
+    st.markdown(f"# {t('helpdesk_title')}")
+    st.markdown(t("helpdesk_body"))
 
 
 def render_support() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 🆘 সাপোর্ট")
+    _back_button("home", "back_home")
+    st.markdown(f"# {t('support_title')}")
     if not st.user.is_logged_in:
-        st.warning("সাপোর্টে মেসেজ পাঠাতে লগইন করুন।")
+        st.warning(t("support_login_needed"))
         return
 
     with st.form("support_form"):
-        msg = st.text_area("আপনার সমস্যা লিখুন", key="support_msg")
-        submitted = st.form_submit_button("পাঠান")
+        msg = st.text_area(t("support_placeholder"), key="support_msg")
+        submitted = st.form_submit_button(t("support_send"))
         if submitted:
             if msg.strip():
                 if db.add_support_message(st.user.email, msg):
-                    st.success("আপনার মেসেজ পাঠানো হয়েছে। ডেভেলপার দেখে সমাধান দেবেন।")
+                    st.success(t("support_sent"))
                 else:
-                    st.error("পাঠানো যায়নি।")
+                    st.error(t("support_send_failed"))
             else:
-                st.warning("আগে সমস্যা লিখুন।")
+                st.warning(t("support_write_first"))
 
     st.divider()
-    st.subheader("আপনার আগের মেসেজ")
+    st.subheader(t("support_previous"))
     rows = db.get_my_support_messages(st.user.email)
     if rows is not None and not rows.empty:
         st.dataframe(rows[["created_at", "message", "status"]], hide_index=True)
     else:
-        st.info("এখনো কোনো মেসেজ পাঠানো হয়নি।")
+        st.info(t("support_none"))
 
 
 def render_privacy() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 🔐 প্রাইভেসি পলিসি")
-    st.markdown("""
-- **কী সংরক্ষণ করি:** ইমেইল, নাম (ঐচ্ছিক), ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেড, সোশ্যাল ট্রেড, টেলিগ্রাম লিংক, Gemini API কী (এনক্রিপ্টেড)।
-- **কীভাবে সুরক্ষিত:** ডেটা Neon PostgreSQL-এ; API কী Fernet এনক্রিপশনে। সিক্রেট কোডে নয়, Streamlit Secrets/Environment Variables-এ থাকে।
-- **তৃতীয় পক্ষ:** Binance, Yahoo Finance, Alternative.me, CryptoCompare, Google Gemini — এদের নিজস্ব নীতিমালা প্রযোজ্য।
-- **আমরা কী করি না:** আপনার ডেটা বিক্রি করি না, বিজ্ঞাপনের জন্য শেয়ার করি না।
-- **মুছে ফেলা:** চাইলে সাপোর্টে মেসেজ দিয়ে অ্যাকাউন্টের ডেটা মুছতে বলতে পারেন।
-""")
+    _back_button("home", "back_home")
+    st.markdown(f"# {t('privacy_title')}")
+    st.markdown(t("privacy_body"))
 
 
 def render_developer() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 👨‍💻 ডেভেলপার পরিচিতি")
+    _back_button("home", "back_home")
+    st.markdown(f"# {t('developer_title')}")
     st.markdown(f"## {DEV_NAME}")
-    st.markdown(DEV_BIO)
-    st.markdown("### লিংক")
+    st.markdown(t("developer_bio"))
+    st.markdown(f"### {t('developer_links')}")
     for label, url in DEV_LINKS.items():
         st.markdown(f"- **{label}:** [{url}]({url})")
 
 
 def render_admin() -> None:
-    _back_button("home", "← হোমে ফিরুন")
-    st.markdown("# 🛠️ অ্যাডমিন প্যানেল")
+    _back_button("home", "back_home")
+    st.markdown(f"# {t('admin_title')}")
     if not st.user.is_logged_in or st.user.email.lower() != ADMIN_EMAIL:
-        st.warning("এই পেজ শুধু অ্যাডমিনের জন্য।")
+        st.warning(t("admin_only"))
         return
 
-    st.subheader("সাপোর্ট মেসেজ")
+    st.subheader(t("admin_support_messages"))
     rows = db.get_support_messages()
     if rows is None or rows.empty:
-        st.info("কোনো মেসেজ নেই।")
+        st.info(t("admin_no_messages"))
     else:
         for _, row in rows.iterrows():
             st.markdown(f"**{row['email']}** — {row['created_at']} — `{row['status']}`")
             st.write(row["message"])
             if row["status"] != "resolved":
-                if st.button("সমাধান হয়েছে", key=f"resolve_{row['id']}"):
+                if st.button(t("admin_resolved"), key=f"resolve_{row['id']}"):
                     db.resolve_support_message(int(row["id"]))
                     st.rerun()
             st.divider()
@@ -735,19 +759,19 @@ def render_admin() -> None:
 # Existing feature tabs (unchanged behavior)
 # ---------------------------------------------------------------------------
 def render_watchlist_tab() -> None:
-    st.markdown("### ⭐ আপনার ওয়াচলিস্ট")
+    st.markdown("### ⭐ আপনার ওয়াচলিস্ট" if get_lang() == "bn" else "### ⭐ Your Watchlist")
     if not st.user.is_logged_in:
-        st.warning("ওয়াচলিস্ট দেখতে দয়া করে গুগল দিয়ে লগইন করুন।")
+        st.warning(t("login_page_desc"))
         return
     watchlist = db.get_watchlist_db(st.user.email)
     if not watchlist:
-        st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।")
+        st.info("আপনার ওয়াচলিস্টে কোনো সিম্বল নেই।" if get_lang() == "bn" else "Your watchlist is empty.")
         return
-    st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:")
+    st.write("আপনি নিচের সিম্বলগুলো সেভ করেছেন:" if get_lang() == "bn" else "You saved:")
     for i, symbol in enumerate(watchlist):
         col1, col2 = st.columns([4, 1])
         col1.write(f"**{symbol}**")
-        if col2.button("মুছুন", key=f"del_wl_{i}"):
+        if col2.button("মুছুন" if get_lang() == "bn" else "Remove", key=f"del_wl_{i}"):
             db.remove_from_watchlist_db(st.user.email, symbol)
             st.rerun()
 
@@ -755,111 +779,122 @@ def render_watchlist_tab() -> None:
 def add_to_watchlist(symbol: str):
     if st.user.is_logged_in:
         if db.add_to_watchlist_db(st.user.email, symbol):
-            st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!")
+            st.toast(f"{symbol} ওয়াচলিস্টে যোগ হয়েছে!" if get_lang() == "bn" else f"{symbol} added to watchlist!")
         else:
-            st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!")
+            st.toast(f"{symbol} আগে থেকেই ওয়াচলিস্টে আছে!" if get_lang() == "bn" else f"{symbol} is already in watchlist!")
     else:
-        st.warning("ওয়াচলিস্টে যোগ করতে দয়া করে গুগল দিয়ে লগইন করুন।")
+        st.warning(t("login_page_desc"))
 
 
 def render_journal_tab() -> None:
-    st.markdown("### 📝 ট্রেডিং জার্নাল")
+    st.markdown("### 📝 ট্রেডিং জার্নাল" if get_lang() == "bn" else "### 📝 Trading Journal")
     if not st.user.is_logged_in:
-        st.warning("ট্রেডিং জার্নাল ব্যবহার করতে দয়া করে লগইন করুন।")
+        st.warning(t("login_page_desc"))
         return
     with st.form("journal_form"):
-        st.write("নতুন ট্রেড যোগ করুন:")
+        st.write("নতুন ট্রেড যোগ করুন:" if get_lang() == "bn" else "Add new trade:")
         col1, col2, col3 = st.columns(3)
-        symbol = col1.text_input("সিম্বল", key="j_symbol")
-        trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="j_type")
-        price = col3.number_input("দাম", min_value=0.0, step=1.0, key="j_price")
-        notes = st.text_area("নোট (ঐচ্ছিক)")
-        submitted = st.form_submit_button("সেভ করুন")
+        symbol = col1.text_input("সিম্বল" if get_lang() == "bn" else "Symbol", key="j_symbol")
+        trade_type = col2.selectbox("ধরন" if get_lang() == "bn" else "Type", ["BUY", "SELL"], key="j_type")
+        price = col3.number_input("দাম" if get_lang() == "bn" else "Price", min_value=0.0, step=1.0, key="j_price")
+        notes = st.text_area("নোট (ঐচ্ছিক)" if get_lang() == "bn" else "Notes (optional)")
+        submitted = st.form_submit_button("সেভ করুন" if get_lang() == "bn" else "Save")
         if submitted and symbol and price > 0:
             if db.add_journal_entry(st.user.email, symbol, trade_type, price, notes):
-                st.success("জার্নালে সেভ হয়েছে!")
+                st.success("জার্নালে সেভ হয়েছে!" if get_lang() == "bn" else "Saved to journal!")
             else:
-                st.error("সেভ করতে সমস্যা হয়েছে।")
+                st.error(t("profile_api_key_save_failed"))
     st.divider()
-    st.write("আপনার পুরনো ট্রেডগুলো:")
+    st.write("আপনার পুরনো ট্রেডগুলো:" if get_lang() == "bn" else "Your previous trades:")
     entries = db.get_journal_entries(st.user.email)
     if entries is not None and not entries.empty:
         st.dataframe(entries[["created_at", "symbol", "trade_type", "price", "notes"]], hide_index=True)
     else:
-        st.info("কোনো ট্রেড সেভ করা নেই।")
+        st.info("কোনো ট্রেড সেভ করা নেই।" if get_lang() == "bn" else "No trades saved.")
 
 
 def render_alerts_tab() -> None:
-    st.markdown("### 🔔 প্রাইস অ্যালার্ট")
+    st.markdown("### 🔔 প্রাইস অ্যালার্ট" if get_lang() == "bn" else "### 🔔 Price Alerts")
     if not st.user.is_logged_in:
-        st.warning("প্রাইস অ্যালার্ট ব্যবহার করতে দয়া করে লগইন করুন।")
+        st.warning(t("login_page_desc"))
         return
     with st.form("alert_form"):
-        st.write("নতুন অ্যালার্ট সেট করুন:")
+        st.write("নতুন অ্যালার্ট সেট করুন:" if get_lang() == "bn" else "Set a new alert:")
         col1, col2, col3 = st.columns(3)
-        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)", key="a_symbol")
-        condition = col2.selectbox("শর্ত", ["উপরে গেলে (>)", "নিচে নামলে (<)"], key="a_cond")
-        target_price = col3.number_input("টার্গেট দাম", min_value=0.0, step=1.0, key="a_price")
-        submitted = st.form_submit_button("অ্যালার্ট সেভ করুন")
+        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)" if get_lang() == "bn" else "Symbol (e.g. BTCUSDT)", key="a_symbol")
+        condition = col2.selectbox("শর্ত" if get_lang() == "bn" else "Condition",
+                                   ["উপরে গেলে (>)" if get_lang() == "bn" else "Above (>)",
+                                    "নিচে নামলে (<)" if get_lang() == "bn" else "Below (<)"], key="a_cond")
+        target_price = col3.number_input("টার্গেট দাম" if get_lang() == "bn" else "Target price",
+                                          min_value=0.0, step=1.0, key="a_price")
+        submitted = st.form_submit_button("অ্যালার্ট সেভ করুন" if get_lang() == "bn" else "Save alert")
         if submitted and symbol and target_price > 0:
-            cond_str = "above" if "উপরে" in condition else "below"
+            cond_str = "above" if "উপরে" in condition or "Above" in condition else "below"
             if db.add_alert(st.user.email, symbol, target_price, cond_str):
-                st.success("অ্যালার্ট সেভ হয়েছে!")
+                st.success("অ্যালার্ট সেভ হয়েছে!" if get_lang() == "bn" else "Alert saved!")
             else:
-                st.error("সেভ করতে সমস্যা হয়েছে।")
+                st.error(t("profile_api_key_save_failed"))
     st.divider()
-    st.write("আপনার সক্রিয় অ্যালার্টগুলো:")
+    st.write("আপনার সক্রিয় অ্যালার্টগুলো:" if get_lang() == "bn" else "Your active alerts:")
     alerts = db.get_alerts(st.user.email)
     if alerts is not None and not alerts.empty:
         for _, row in alerts.iterrows():
             col1, col2, col3, col4 = st.columns([2, 2, 1, 1])
             col1.write(f"**{row['symbol']}**")
-            col2.write(f"{'উপরে' if row['condition'] == 'above' else 'নিচে'} → {row['target_price']}")
-            col3.write("অবস্থা: অপেক্ষমাণ")
-            if col4.button("মুছুন", key=f"del_alert_{row['id']}"):
+            col2.write(f"{'উপরে' if row['condition'] == 'above' else 'নিচে'} → {row['target_price']}"
+                       if get_lang() == "bn" else
+                       f"{'Above' if row['condition'] == 'above' else 'Below'} → {row['target_price']}")
+            col3.write("অবস্থা: অপেক্ষমাণ" if get_lang() == "bn" else "Status: pending")
+            if col4.button("মুছুন" if get_lang() == "bn" else "Remove", key=f"del_alert_{row['id']}"):
                 db.remove_alert(st.user.email, row["id"])
                 st.rerun()
     else:
-        st.info("কোনো অ্যালার্ট সেট করা নেই।")
+        st.info("কোনো অ্যালার্ট সেট করা নেই।" if get_lang() == "bn" else "No alerts set.")
 
 
 def render_paper_trading_tab() -> None:
-    st.markdown("### 🎯 পেপার ট্রেডিং (ডেমো)")
-    st.info("💡 এখানে আপনি ডেমো ট্রেড করতে পারবেন। এটি আসল টাকা নয়।")
+    st.markdown("### 🎯 পেপার ট্রেডিং (ডেমো)" if get_lang() == "bn" else "### 🎯 Paper Trading (Demo)")
+    st.info("💡 এখানে আপনি ডেমো ট্রেড করতে পারবেন। এটি আসল টাকা নয়।"
+            if get_lang() == "bn" else
+            "💡 Practice with demo trades. This is not real money.")
     if not st.user.is_logged_in:
-        st.warning("পেপার ট্রেডিং ব্যবহার করতে দয়া করে লগইন করুন।")
+        st.warning(t("login_page_desc"))
         return
 
     balance = 10000.0
     with st.form("paper_trade_form"):
-        st.write("নতুন ডেমো ট্রেড:")
+        st.write("নতুন ডেমো ট্রেড:" if get_lang() == "bn" else "New demo trade:")
         col1, col2, col3 = st.columns(3)
-        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)", key="p_symbol")
-        trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="p_type")
-        price = col3.number_input("ট্রেড প্রাইস", min_value=0.0, step=1.0, key="p_price")
-        quantity = st.number_input("কতটুকু কিনতে/বেচতে চান (পরিমাণ)", min_value=0.0, step=0.1, key="p_qty")
-        submitted = st.form_submit_button("ট্রেড করুন")
+        symbol = col1.text_input("সিম্বল (যেমন: BTCUSDT)" if get_lang() == "bn" else "Symbol (e.g. BTCUSDT)", key="p_symbol")
+        trade_type = col2.selectbox("ধরন" if get_lang() == "bn" else "Type", ["BUY", "SELL"], key="p_type")
+        price = col3.number_input("ট্রেড প্রাইস" if get_lang() == "bn" else "Trade price",
+                                   min_value=0.0, step=1.0, key="p_price")
+        quantity = st.number_input("কতটুকু কিনতে/বেচতে চান (পরিমাণ)" if get_lang() == "bn" else "Quantity",
+                                    min_value=0.0, step=0.1, key="p_qty")
+        submitted = st.form_submit_button("ট্রেড করুন" if get_lang() == "bn" else "Trade")
         if submitted and symbol and price > 0 and quantity > 0:
             total_cost = price * quantity
             if total_cost > balance:
-                st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।")
+                st.error("আপনার পর্যাপ্ত ব্যালেন্স নেই।" if get_lang() == "bn" else "Insufficient balance.")
             else:
                 if db.add_paper_trade(st.user.email, symbol, trade_type, price, quantity):
-                    st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!")
+                    st.success(f"সফলভাবে {trade_type} ট্রেড করা হয়েছে!" if get_lang() == "bn" else f"{trade_type} trade successful!")
                 else:
-                    st.error("ট্রেড সেভ করতে সমস্যা হয়েছে।")
+                    st.error(t("profile_api_key_save_failed"))
     st.divider()
-    st.write("আপনার ডেমো ট্রেড হিস্ট্রি:")
+    st.write("আপনার ডেমো ট্রেড হিস্ট্রি:" if get_lang() == "bn" else "Your demo trade history:")
     trades = db.get_paper_trades(st.user.email)
     if trades is not None and not trades.empty:
         st.dataframe(trades[["created_at", "symbol", "trade_type", "price", "quantity"]], hide_index=True)
     else:
-        st.info("কোনো ডেমো ট্রেড করা নেই।")
+        st.info("কোনো ডেমো ট্রেড করা নেই।" if get_lang() == "bn" else "No demo trades yet.")
 
 
 def render_leaderboard() -> None:
-    st.markdown("### 🏆 টপ ট্রেডার লিডারবোর্ড")
-    st.info("💡 এই লিডারবোর্ডটি ডেমো ডেটার ওপর ভিত্তি করে তৈরি।")
+    st.markdown("### 🏆 টপ ট্রেডার লিডারবোর্ড" if get_lang() == "bn" else "### 🏆 Top Trader Leaderboard")
+    st.info("💡 এই লিডারবোর্ডটি ডেমো ডেটার ওপর ভিত্তি করে তৈরি।"
+            if get_lang() == "bn" else
+            "💡 This leaderboard uses demo data.")
     demo_leaders = [
         {"Rank": 1, "Name": "Rahim", "Profit": "$1,250", "Win Rate": "78%"},
         {"Rank": 2, "Name": "Karim", "Profit": "$980", "Win Rate": "65%"},
@@ -874,35 +909,40 @@ def render_extra_features(scan: Optional[ScanState]) -> None:
     st.divider()
     col1, col2 = st.columns(2)
     with col1:
-        st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি")
+        st.markdown("### 😨 ফিয়ার অ্যান্ড গ্রিডি" if get_lang() == "bn" else "### 😨 Fear & Greed")
         fng_value, fng_class = fetch_fear_and_greed()
-        st.metric(label="মার্কেট সেন্টিমেন্ট", value=f"{fng_value} - {fng_class}")
+        st.metric(label="মার্কেট সেন্টিমেন্ট" if get_lang() == "bn" else "Market sentiment",
+                  value=f"{fng_value} - {fng_class}")
         st.progress(fng_value / 100)
     with col2:
-        st.markdown("### 🧮 পোর্টফোলিও ক্যালকুলেটর")
-        budget = st.number_input("আপনার বাজেট (USDT):", min_value=1.0, value=100.0, step=10.0)
+        st.markdown("### 🧮 পোর্টফোলিও ক্যালকুলেটর" if get_lang() == "bn" else "### 🧮 Portfolio Calculator")
+        budget = st.number_input("আপনার বাজেট (USDT):" if get_lang() == "bn" else "Your budget (USDT):",
+                                  min_value=1.0, value=100.0, step=10.0)
         if scan and scan.results:
             top_coin = scan.results[0]
             if top_coin.price > 0:
-                st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{budget / top_coin.price:.4f} {top_coin.symbol}** কিনতে পারবেন।")
+                st.success(f"{budget} USDT দিয়ে আপনি প্রায় **{budget / top_coin.price:.4f} {top_coin.symbol}** কিনতে পারবেন।"
+                           if get_lang() == "bn" else
+                           f"With {budget} USDT you can buy about **{budget / top_coin.price:.4f} {top_coin.symbol}**.")
     if scan and scan.results:
-        st.markdown(f"### 📰 নিউজ সেন্টিমেন্ট ({scan.results[0].symbol})")
+        st.markdown(f"### 📰 নিউজ সেন্টিমেন্ট ({scan.results[0].symbol})" if get_lang() == "bn"
+                    else f"### 📰 News sentiment ({scan.results[0].symbol})")
         sentiment, news_text = get_news_sentiment(scan.results[0].symbol)
         st.info(f"**{sentiment}** - {news_text}")
     st.divider()
-    st.markdown("### 📧 ডেইলি টপ পিকস সাবস্ক্রাইব করুন")
+    st.markdown("### 📧 ডেইলি টপ পিকস সাবস্ক্রাইব করুন" if get_lang() == "bn" else "### 📧 Subscribe to Daily Top Picks")
     if st.user.is_logged_in:
-        if st.button("আমার ইমেইল সাবস্ক্রাইব করুন"):
+        if st.button("আমার ইমেইল সাবস্ক্রাইব করুন" if get_lang() == "bn" else "Subscribe my email"):
             if db.subscribe_newsletter(st.user.email):
-                st.success("সাবস্ক্রাইব সফল হয়েছে!")
+                st.success("সাবস্ক্রাইব সফল হয়েছে!" if get_lang() == "bn" else "Subscribed successfully!")
     else:
-        st.info("সাবস্ক্রাইব করতে লগইন করুন।")
+        st.info("সাবস্ক্রাইব করতে লগইন করুন।" if get_lang() == "bn" else "Login to subscribe.")
 
 
 def render_top_suggestions(results: Sequence[AnalysisResult]) -> None:
     if not results:
         return
-    st.markdown("### 🏆 টপ ৫ ট্রেডিং সাজেশন")
+    st.markdown("### 🏆 টপ ৫ ট্রেডিং সাজেশন" if get_lang() == "bn" else "### 🏆 Top 5 Trading Suggestions")
     for r in results[:5]:
         card_class = "top-card"
         if r.signal == SIGNAL_SELL:
@@ -935,7 +975,7 @@ def render_scan(scan: Optional[ScanState]) -> None:
         return
     render_top_suggestions(scan.results)
     st.divider()
-    st.subheader("সম্পূর্ণ স্ক্যান ফলাফল")
+    st.subheader("সম্পূর্ণ স্ক্যান ফলাফল" if get_lang() == "bn" else "Full scan results")
     if scan.results:
         counts = {sig: sum(1 for r in scan.results if r.signal == sig)
                   for sig in (SIGNAL_BUY, SIGNAL_NEUTRAL, SIGNAL_SELL)}
@@ -947,80 +987,103 @@ def render_scan(scan: Optional[ScanState]) -> None:
 
 def render_ai_analysis(scan: Optional[ScanState]) -> None:
     st.divider()
-    st.markdown("### 🤖 AI বিশ্লেষণ")
+    st.markdown(f"### 🤖 {t('ai_section_title')}")
     if not st.user.is_logged_in:
-        st.info("AI বিশ্লেষণের জন্য গুগল দিয়ে লগইন করুন।")
+        st.info(t("ai_analyze_need_login"))
         return
     if scan is None or not scan.results:
-        st.info("আগে একটি স্ক্যান চালান।")
+        st.info(t("ai_analyze_need_scan"))
         return
 
-    if st.button("🤖 AI বিশ্লেষণ করুন", key="ai_scan_btn"):
+    if st.button(t("ai_analyze_btn"), key="ai_scan_btn"):
         api_key = db.get_gemini_api_key(st.user.email)
         if not api_key:
-            st.warning("আপনার Gemini API কী সেভ করা নেই। প্রোফাইল থেকে API কী যোগ করুন।")
-            if st.button("প্রোফাইলে যান", key="go_profile_ai"):
+            st.warning(t("ai_analyze_need_key"))
+            if st.button(t("ai_analyze_go_profile"), key="go_profile_ai"):
                 _go("profile")
             return
 
         lines = []
         for r in scan.results[:5]:
             rsi_txt = f"{r.rsi:.1f}" if r.rsi is not None else "N/A"
-            lines.append(f"{r.symbol}: দাম ${format_price(r.price)}, স্কোর {r.score}/5, সিগন্যাল {r.signal}, RSI {rsi_txt}")
+            lines.append(f"{r.symbol}: price ${format_price(r.price)}, score {r.score}/5, signal {r.signal}, RSI {rsi_txt}")
 
+        disclaimer = ("এটি আর্থিক পরামর্শ নয় বলে একটি ছোট সতর্কতা যোগ করো।"
+                      if get_lang() == "bn" else
+                      "Add a short reminder that this is not financial advice.")
+        lang_instruction = ("বাংলায় সংক্ষিপ্ত বিশ্লেষণ দাও।" if get_lang() == "bn"
+                            else "Reply briefly in English.")
         prompt = (
-            "You are Aranya (অরন্যা), an AI trading assistant for the SC Scan app. "
-            "নিচের স্ক্যান ফলাফল দেখে বাংলায় সংক্ষিপ্ত বিশ্লেষণ দাও। "
-            "এটি আর্থিক পরামর্শ নয় বলে একটি ছোট সতর্কতা যোগ করো।\n\n" + "\n".join(lines)
+            f"You are Aranya (অরন্যা), an AI trading assistant for the SC Scan app. "
+            f"{lang_instruction} {disclaimer}\n\n" + "\n".join(lines)
         )
 
         try:
             client = genai.Client(api_key=api_key)
-            with st.spinner("অরন্যা বিশ্লেষণ করছে..."):
+            with st.spinner(t("ai_analyzing_short")):
                 resp = client.models.generate_content(model=MODEL_NAME, contents=prompt)
                 text = getattr(resp, "text", "") or ""
             st.markdown(text)
         except Exception as e:
-            st.error(f"AI বিশ্লেষণ ব্যর্থ: {type(e).__name__}")
+            st.error(t("ai_analyze_failed", err=type(e).__name__))
 
 
 def render_coin_details() -> None:
-    st.markdown("### 📊 কয়েন / স্টক ডিটেইলস")
-    symbol = st.text_input("সিম্বল লিখুন (যেমন: BTCUSDT বা AAPL):", key="details_symbol").upper()
-    if st.button("ডিটেইলস দেখুন"):
+    st.markdown("### 📊 কয়েন / স্টক ডিটেইলস" if get_lang() == "bn" else "### 📊 Coin / Stock Details")
+    symbol = st.text_input("সিম্বল লিখুন (যেমন: BTCUSDT বা AAPL):" if get_lang() == "bn"
+                           else "Enter symbol (e.g. BTCUSDT or AAPL):", key="details_symbol").upper()
+    if st.button("ডিটেইলস দেখুন" if get_lang() == "bn" else "Show details"):
         if symbol:
             try:
                 if "USDT" in symbol:
                     url = f"https://data-api.binance.vision/api/v3/ticker/24hr?symbol={symbol}"
                     res = requests.get(url, timeout=5).json()
-                    st.write(f"**{symbol}** এর ডিটেইলস:")
-                    st.write(f"• **২৪ঘ পরিবর্তন:** {float(res['priceChangePercent']):.2f}%")
-                    st.write(f"• **২৪ঘ সর্বোচ্চ:** ${float(res['highPrice']):.4f}")
-                    st.write(f"• **২৪ঘ সর্বনিম্ন:** ${float(res['lowPrice']):.4f}")
-                    st.write(f"• **২৪ঘ ভলিউম:** {float(res['volume']):.2f} {symbol.replace('USDT', '')}")
+                    st.write(f"**{symbol}** এর ডিটেইলস:" if get_lang() == "bn" else f"**{symbol}** details:")
+                    st.write(f"• **২৪ঘ পরিবর্তন:** {float(res['priceChangePercent']):.2f}%"
+                             if get_lang() == "bn" else
+                             f"• **24h change:** {float(res['priceChangePercent']):.2f}%")
+                    st.write(f"• **২৪ঘ সর্বোচ্চ:** ${float(res['highPrice']):.4f}"
+                             if get_lang() == "bn" else
+                             f"• **24h high:** ${float(res['highPrice']):.4f}")
+                    st.write(f"• **২৪ঘ সর্বনিম্ন:** ${float(res['lowPrice']):.4f}"
+                             if get_lang() == "bn" else
+                             f"• **24h low:** ${float(res['lowPrice']):.4f}")
+                    st.write(f"• **২৪ঘ ভলিউম:** {float(res['volume']):.2f} {symbol.replace('USDT', '')}"
+                             if get_lang() == "bn" else
+                             f"• **24h volume:** {float(res['volume']):.2f} {symbol.replace('USDT', '')}")
                 else:
                     ticker = yf.Ticker(symbol)
                     data = ticker.history(period="1d")
                     if not data.empty:
-                        st.write(f"**{symbol}** এর ডিটেইলস:")
-                        st.write(f"• **সর্বশেষ দাম:** ${float(data['Close'].iloc[-1]):.2f}")
-                        st.write(f"• **দিনের সর্বোচ্চ:** ${float(data['High'].iloc[-1]):.2f}")
-                        st.write(f"• **দিনের সর্বনিম্ন:** ${float(data['Low'].iloc[-1]):.2f}")
+                        st.write(f"**{symbol}** এর ডিটেইলস:" if get_lang() == "bn" else f"**{symbol}** details:")
+                        st.write(f"• **সর্বশেষ দাম:** ${float(data['Close'].iloc[-1]):.2f}"
+                                 if get_lang() == "bn" else
+                                 f"• **Last price:** ${float(data['Close'].iloc[-1]):.2f}")
+                        st.write(f"• **দিনের সর্বোচ্চ:** ${float(data['High'].iloc[-1]):.2f}"
+                                 if get_lang() == "bn" else
+                                 f"• **Day high:** ${float(data['High'].iloc[-1]):.2f}")
+                        st.write(f"• **দিনের সর্বনিম্ন:** ${float(data['Low'].iloc[-1]):.2f}"
+                                 if get_lang() == "bn" else
+                                 f"• **Day low:** ${float(data['Low'].iloc[-1]):.2f}")
                     else:
-                        st.warning("স্টক ডেটা পাওয়া যায়নি।")
+                        st.warning("স্টক ডেটা পাওয়া যায়নি।" if get_lang() == "bn" else "Stock data not available.")
             except Exception as e:
-                st.error(f"ডিটেইলস আনা যায়নি: {e}")
+                st.error(f"{'ডিটেইলস আনা যায়নি' if get_lang() == 'bn' else 'Could not fetch details'}: {e}")
 
 
 def render_risk_calculator() -> None:
-    st.markdown("### 🎯 টার্গেট ও স্টপ লস ক্যালকুলেটর")
+    st.markdown("### 🎯 টার্গেট ও স্টপ লস ক্যালকুলেটর" if get_lang() == "bn" else "### 🎯 Target & Stop Loss Calculator")
     col1, col2 = st.columns(2)
     with col1:
-        account_balance = st.number_input("আপনার মোট ব্যালেন্স (USDT):", min_value=1.0, value=1000.0, step=100.0)
-        risk_percent = st.slider("প্রতি ট্রেডে রিস্ক (%):", min_value=0.5, max_value=5.0, value=1.0, step=0.5)
+        account_balance = st.number_input("আপনার মোট ব্যালেন্স (USDT):" if get_lang() == "bn" else "Total balance (USDT):",
+                                           min_value=1.0, value=1000.0, step=100.0)
+        risk_percent = st.slider("প্রতি ট্রেডে রিস্ক (%):" if get_lang() == "bn" else "Risk per trade (%):",
+                                  min_value=0.5, max_value=5.0, value=1.0, step=0.5)
     with col2:
-        entry_price = st.number_input("এন্ট্রি প্রাইস:", min_value=0.0, value=100.0, step=1.0)
-        stop_loss = st.number_input("স্টপ লস প্রাইস:", min_value=0.0, value=95.0, step=1.0)
+        entry_price = st.number_input("এন্ট্রি প্রাইস:" if get_lang() == "bn" else "Entry price:",
+                                       min_value=0.0, value=100.0, step=1.0)
+        stop_loss = st.number_input("স্টপ লস প্রাইস:" if get_lang() == "bn" else "Stop loss price:",
+                                     min_value=0.0, value=95.0, step=1.0)
 
     if entry_price > 0 and stop_loss > 0 and entry_price != stop_loss:
         risk_amount = account_balance * (risk_percent / 100)
@@ -1028,31 +1091,38 @@ def render_risk_calculator() -> None:
         position_size = risk_amount / risk_per_coin
         target = entry_price + (2 * risk_per_coin) if entry_price > stop_loss else entry_price - (2 * risk_per_coin)
 
-        st.info("📊 **ফলাফল:**")
-        st.write(f"• আপনি সর্বোচ্চ **${risk_amount:.2f}** রিস্ক নিচ্ছেন।")
-        st.write(f"• আপনার পজিশন সাইজ হবে: **{position_size:.4f}** কয়েন।")
-        st.write(f"• টার্গেট (১:২ রিস্ক-রিওয়ার্ড): **${target:.2f}**")
+        st.info("📊 **ফলাফল:**" if get_lang() == "bn" else "📊 **Result:**")
+        if get_lang() == "bn":
+            st.write(f"• আপনি সর্বোচ্চ **${risk_amount:.2f}** রিস্ক নিচ্ছেন।")
+            st.write(f"• আপনার পজিশন সাইজ হবে: **{position_size:.4f}** কয়েন।")
+            st.write(f"• টার্গেট (১:২ রিস্ক-রিওয়ার্ড): **${target:.2f}**")
+        else:
+            st.write(f"• You risk up to **${risk_amount:.2f}**.")
+            st.write(f"• Position size: **{position_size:.4f}** coins.")
+            st.write(f"• Target (1:2 risk-reward): **${target:.2f}**")
 
 
 def render_social_trading() -> None:
-    st.markdown("### 💼 সোশ্যাল ট্রেডিং (পাবলিক ট্রেড দেখুন)")
-    st.info("💡 এখানে আপনি সবার করা ট্রেডগুলো দেখতে পাবেন।")
+    st.markdown("### 💼 সোশ্যাল ট্রেডিং (পাবলিক ট্রেড দেখুন)" if get_lang() == "bn" else "### 💼 Social Trading (Public Trades)")
+    st.info("💡 এখানে আপনি সবার করা ট্রেডগুলো দেখতে পাবেন।"
+            if get_lang() == "bn" else
+            "💡 Here you can see public trades.")
 
     trades = db.get_public_trades()
     if trades is not None and not trades.empty:
         st.dataframe(trades, hide_index=True)
     else:
-        st.info("এখনো কোনো পাবলিক ট্রেড করা হয়নি।")
+        st.info("এখনো কোনো পাবলিক ট্রেড করা হয়নি।" if get_lang() == "bn" else "No public trades yet.")
 
     if st.user.is_logged_in:
         st.divider()
-        st.write("আপনার নিজের ট্রেড শেয়ার করুন:")
+        st.write("আপনার নিজের ট্রেড শেয়ার করুন:" if get_lang() == "bn" else "Share your own trade:")
         col1, col2, col3 = st.columns(3)
-        symbol = col1.text_input("সিম্বল", key="pub_symbol")
-        trade_type = col2.selectbox("ধরন", ["BUY", "SELL"], key="pub_type")
-        price = col3.number_input("দাম", min_value=0.0, step=1.0, key="pub_price")
-        if st.button("পাবলিকলি শেয়ার করুন"):
+        symbol = col1.text_input("সিম্বল" if get_lang() == "bn" else "Symbol", key="pub_symbol")
+        trade_type = col2.selectbox("ধরন" if get_lang() == "bn" else "Type", ["BUY", "SELL"], key="pub_type")
+        price = col3.number_input("দাম" if get_lang() == "bn" else "Price", min_value=0.0, step=1.0, key="pub_price")
+        if st.button("পাবলিকলি শেয়ার করুন" if get_lang() == "bn" else "Share publicly"):
             if db.add_public_trade(st.user.email, symbol, trade_type, price):
-                st.success("ট্রেড পাবলিকলি শেয়ার হয়েছে!")
+                st.success("ট্রেড পাবলিকলি শেয়ার হয়েছে!" if get_lang() == "bn" else "Trade shared publicly!")
             else:
-                st.error("শেয়ার করতে সমস্যা হয়েছে।")
+                st.error(t("profile_api_key_save_failed"))
