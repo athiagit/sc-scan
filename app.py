@@ -18,7 +18,8 @@ import database as db
 logger = logging.getLogger(__name__)
 
 ui.init_state()
-st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON, layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title=t("app_title"), page_icon=APP_ICON,
+                   layout="wide", initial_sidebar_state="collapsed")
 
 SCAN_KEY = "scan"
 
@@ -41,7 +42,7 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
     bar = st.progress(0.0, text=t("scanning"))
 
     def on_progress(done, total):
-        bar.progress(done / total if total else 1.0, text=f"স্ক্যান হচ্ছে... ({done}/{total})")
+        bar.progress(done / total if total else 1.0, text=f"{t('scanning')} ({done}/{total})")
 
     data = fetch_many(settings.symbols, settings.market, settings.timeframe, progress_callback=on_progress)
     bar.empty()
@@ -57,10 +58,10 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
 def render_home_page():
     settings = ui.render_home_controls()
 
-    if st.button(t("scan_btn"), type="primary", key="scan_btn_home"):
+    if st.button(t("scan_btn_home"), type="primary", key="scan_btn_home"):
         if not st.user.is_logged_in:
             if st.session_state["guest_scans"] >= 5:
-                st.error("🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে লগইন করুন।")
+                st.error(t("guest_limit_hit"))
             else:
                 st.session_state["guest_scans"] += 1
                 if not settings.symbols:
@@ -80,15 +81,23 @@ def render_home_page():
         with col_table:
             ui.render_scan(scan)
         with col_chart:
-            st.markdown("### 📊 TradingView চার্ট")
+            st.markdown("### 📊 TradingView চার্ট" if get_lang() == "bn" else "### 📊 TradingView Chart")
             top_symbol = scan.results[0].symbol
             ui.render_tradingview_chart(top_symbol)
             if scan.market == "crypto":
                 binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
-                st.link_button(f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন", binance_url, use_container_width=True)
+                st.link_button(
+                    f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন" if get_lang() == "bn"
+                    else f"🛒 Trade {top_symbol} on Binance",
+                    binance_url, use_container_width=True,
+                )
             else:
                 yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
-                st.link_button(f"🛒 {top_symbol} Yahoo Finance-এ দেখুন", yahoo_url, use_container_width=True)
+                st.link_button(
+                    f"🛒 {top_symbol} Yahoo Finance-এ দেখুন" if get_lang() == "bn"
+                    else f"🛒 View {top_symbol} on Yahoo Finance",
+                    yahoo_url, use_container_width=True,
+                )
     else:
         ui.render_scan(None)
 
@@ -97,41 +106,49 @@ def render_home_page():
     if scan:
         ui.render_extra_features(scan)
 
-    tab_details, tab_risk, tab_social, tab_watchlist, tab_journal, tab_alerts, tab_paper, tab_leaderboard = st.tabs([
-        "📊 কয়েন ডিটেইলস", "🎯 রিস্ক ক্যালকুলেটর", "💼 সোশ্যাল ট্রেডিং",
-        "⭐ ওয়াচলিস্ট", "📝 জার্নাল", "🔔 অ্যালার্ট", "🎯 পেপার ট্রেডিং", "🏆 লিডারবোর্ড",
+    tabs = st.tabs([
+        "📊 কয়েন ডিটেইলস" if get_lang() == "bn" else "📊 Coin Details",
+        "🎯 রিস্ক ক্যালকুলেটর" if get_lang() == "bn" else "🎯 Risk Calculator",
+        "💼 সোশ্যাল ট্রেডিং" if get_lang() == "bn" else "💼 Social Trading",
+        "⭐ ওয়াচলিস্ট" if get_lang() == "bn" else "⭐ Watchlist",
+        "📝 জার্নাল" if get_lang() == "bn" else "📝 Journal",
+        "🔔 অ্যালার্ট" if get_lang() == "bn" else "🔔 Alerts",
+        "🎯 পেপার ট্রেডিং" if get_lang() == "bn" else "🎯 Paper Trading",
+        "🏆 লিডারবোর্ড" if get_lang() == "bn" else "🏆 Leaderboard",
     ])
-
-    with tab_details:
+    with tabs[0]:
         ui.render_coin_details()
-    with tab_risk:
+    with tabs[1]:
         ui.render_risk_calculator()
-    with tab_social:
+    with tabs[2]:
         ui.render_social_trading()
-    with tab_watchlist:
+    with tabs[3]:
         ui.render_watchlist_tab()
-    with tab_journal:
+    with tabs[4]:
         ui.render_journal_tab()
-    with tab_alerts:
+    with tabs[5]:
         ui.render_alerts_tab()
-    with tab_paper:
+    with tabs[6]:
         ui.render_paper_trading_tab()
-    with tab_leaderboard:
+    with tabs[7]:
         ui.render_leaderboard()
 
 
 def main():
     ui.inject_styles()
+
+    # Every page gets the left-top menu and right-top language/profile bar
+    ui.render_menu_bar()
     ui.render_top_bar()
 
-    # After Google OAuth: save pending terms
+    # After Google OAuth: create user + accept terms if pending
     if st.user.is_logged_in:
         db.ensure_user(st.user.email)
         if st.session_state.get("terms_pending"):
             db.accept_terms(st.user.email)
             st.session_state.terms_pending = False
 
-    # If logged in but terms not accepted → force acceptance page
+    # Logged in but terms not accepted → force acceptance page
     if st.user.is_logged_in and not db.terms_accepted(st.user.email):
         ui.render_terms_accept_page()
         ui.render_chatbot_fab()
