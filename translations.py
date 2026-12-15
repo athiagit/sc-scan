@@ -32,7 +32,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ai_error": "AI বিশ্লেষণ ব্যর্থ হয়েছে। কিছুক্ষণ পরে আবার চেষ্টা করুন।", "ai_invalid_key": "API key সঠিক নয় অথবা মেয়াদোত্তীর্ণ।",
         "ai_provider_unavailable": "এই AI প্রোভাইডার এখনো চালু হয়নি।", "ai_rate_limited": "AI-এর রিকোয়েস্টের সীমা শেষ। কিছুক্ষণ পর চেষ্টা করুন।",
         "ai_result_title": "AI বিশ্লেষণের ফলাফল", "ai_get_key_hint": "API key কোথায় পাবেন?",
-        "error_generic": "সমস্যা: {error_detail}", 
+        "error_generic": "কিছু একটা সমস্যা হয়েছে। আবার চেষ্টা করুন।",
         "error_network": "ইন্টারনেট সংযোগ বা সার্ভারে সমস্যা। আবার চেষ্টা করুন।", "error_data_fetch": "{symbol}-এর ডেটা আনা যায়নি।",
         "error_not_enough_data": "{symbol}-এর জন্য যথেষ্ট ডেটা নেই।", "error_binance_blocked": "Binance এই সার্ভার থেকে অ্যাক্সেস ব্লক করেছে। অ্যাপটি লোকালি চালিয়ে দেখুন।",
         "error_rate_limited": "ডেটা সোর্স সাময়িকভাবে সীমা অতিক্রম করেছে। একটু পরে চেষ্টা করুন।", "error_invalid_symbol": "অবৈধ সিম্বল: {symbol}",
@@ -40,7 +40,106 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ai_disclaimer": "AI-এর বিশ্লেষণ ভুল বা অসম্পূর্ণ হতে পারে। এটিকে চূড়ান্ত সিদ্ধান্তের ভিত্তি হিসেবে ব্যবহার করবেন না।",
         "start_hint": "শুরু করতে সাইডবার থেকে সিম্বল নির্বাচন করে 'স্ক্যান করুন' বাটনে ক্লিক করুন।", "errors_title": "স্ক্যানের সমস্যা",
         "skip_open_candle": "চলমান ক্যান্ডেল বাদ দিন", "skip_open_candle_help": "সিগন্যাল আরও স্থিতিশীল করতে চলমান ক্যান্ডেলটি বাদ দিন।",
-        "ai_symbols_used": "বিশ্লেষণ করা হয়েছে: {symbols}", "ai_symbols_skipped": "{n} টি সিম্বল বাদ দেওয়া হয়েছে"
+        "ai_symbols_used": "বিশ্লেষণ করা হয়েছে: {symbols}", "ai_symbols_skipped": "{n} টি সিম্বল বাদ দেওয়া হয়েছে",
+
+        # ---------- নতুন কী (মেনু, প্রোফাইল, পেজ) ----------
+        "menu_open": "মেনু",
+        "login_btn": "লগইন",
+        "logout_btn": "লগআউট",
+        "profile_title": "প্রোফাইল",
+        "profile_edit": "প্রোফাইল এডিট",
+        "profile_name": "আপনার নাম",
+        "profile_name_save": "নাম সেভ করুন",
+        "profile_name_saved": "নাম সেভ হয়েছে।",
+        "profile_api_key": "Gemini API কী",
+        "profile_api_key_save": "API কী সেভ করুন",
+        "profile_api_key_saved": "API কী সেভ হয়েছে।",
+        "profile_api_key_exists": "আপনার API কী সেভ করা আছে ✅",
+        "profile_api_key_missing": "এখনো কোনো API কী সেভ করা হয়নি।",
+        "profile_api_key_hint": "API কী কোথায় পাবেন? https://aistudio.google.com/app/apikey",
+        "profile_api_key_placeholder": "নতুন Gemini API কী",
+        "profile_name_missing": "আগে নাম লিখুন।",
+        "profile_api_missing": "আগে কী লিখুন।",
+        "profile_api_key_save_failed": "সেভ করা যায়নি।",
+        "encryption_missing": "এনক্রিপশন কী সেট করা নেই। Streamlit Secrets-এ [encryption] fernet_key যোগ করুন।",
+        "back_home": "← হোমে ফিরুন",
+        "back_login": "← লগইনে ফিরুন",
+
+        "login_page_title": "🔐 লগইন",
+        "login_page_desc": "SC Scan ব্যবহার করতে গুগল দিয়ে লগইন করুন।",
+        "login_terms_checkbox": "আমি শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
+        "login_read_terms": "📜 শর্তাবলী পড়ুন",
+        "login_google": "🔴 Google দিয়ে লগইন",
+        "terms_page_title": "📜 শর্তাবলী ও নীতিমালা",
+        "terms_accept_title": "📜 শর্তাবলী মেনে নিন",
+        "terms_accept_checkbox": "আমি উপরের শর্তাবলী পড়েছি এবং মেনে নিচ্ছি।",
+        "terms_accept_btn": "সাইনআপ সম্পন্ন করুন",
+        "terms_accepted_msg": "ধন্যবাদ! এখন অ্যাপ ব্যবহার করতে পারবেন।",
+        "terms_accept_failed": "সেভ করা যায়নি। আবার চেষ্টা করুন।",
+
+        "helpdesk_title": "📚 হেল্পডেস্ক",
+        "helpdesk_body": (
+            "**SC Scan কী?**\n"
+            "SC Scan একটি ট্রেডিং ড্যাশবোর্ড যেখানে ক্রিপ্টো ও US স্টক এক ক্লিকে স্ক্যান করা যায়।\n\n"
+            "**কী কী করা যায়:**\n"
+            "- **Stock & crypto scan:** মার্কেট (ক্রিপ্টো/স্টক), টাইমফ্রেম ও সিম্বল সিলেক্ট করে 'স্ক্যান করুন'।\n"
+            "- **টপ ৫ সাজেশন:** স্কোর অনুযায়ী সেরা ৫টি সিম্বল।\n"
+            "- **TradingView চার্ট:** টপ সিম্বলের লাইভ চার্ট।\n"
+            "- **AI বিশ্লেষণ:** স্ক্যানের পর বাটনে ক্লিক করলে Gemini দিয়ে বিশ্লেষণ (আপনার API কী দরকার)।\n"
+            "- **কয়েন ডিটেইলস, রিস্ক ক্যালকুলেটর, ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেডিং, সোশ্যাল ট্রেডিং, লিডারবোর্ড।**\n"
+            "- **টেলিগ্রাম বট:** `@sc_scanbot`-এ `/link আপনার_ইমেইল` দিলে প্রাইস অ্যালার্ট পাবেন।\n\n"
+            "**কিছু না পেলে:** সাপোর্টে মেসেজ পাঠান; ডেভেলপার দেখে সমাধান দেবেন।\n\n"
+            "**API কী:** https://aistudio.google.com/app/apikey"
+        ),
+        "support_title": "🆘 সাপোর্ট",
+        "support_login_needed": "সাপোর্টে মেসেজ পাঠাতে লগইন করুন।",
+        "support_placeholder": "আপনার সমস্যা লিখুন",
+        "support_send": "পাঠান",
+        "support_sent": "আপনার মেসেজ পাঠানো হয়েছে। ডেভেলপার দেখে সমাধান দেবেন।",
+        "support_send_failed": "পাঠানো যায়নি।",
+        "support_write_first": "আগে সমস্যা লিখুন।",
+        "support_previous": "আপনার আগের মেসেজ",
+        "support_none": "এখনো কোনো মেসেজ পাঠানো হয়নি।",
+
+        "privacy_title": "🔐 প্রাইভেসি পলিসি",
+        "privacy_body": (
+            "- **কী সংরক্ষণ করি:** ইমেইল, নাম (ঐচ্ছিক), ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেড, সোশ্যাল ট্রেড, টেলিগ্রাম লিংক, Gemini API কী (এনক্রিপ্টেড)।\n"
+            "- **কীভাবে সুরক্ষিত:** ডেটা Neon PostgreSQL-এ; API কী Fernet এনক্রিপশনে। সিক্রেট কোডে নয়, Streamlit Secrets/Environment Variables-এ থাকে।\n"
+            "- **তৃতীয় পক্ষ:** Binance, Yahoo Finance, Alternative.me, CryptoCompare, Google Gemini — এদের নিজস্ব নীতিমালা প্রযোজ্য।\n"
+            "- **আমরা কী করি না:** আপনার ডেটা বিক্রি করি না, বিজ্ঞাপনের জন্য শেয়ার করি না।\n"
+            "- **মুছে ফেলা:** চাইলে সাপোর্টে মেসেজ দিয়ে অ্যাকাউন্টের ডেটা মুছতে বলতে পারেন।"
+        ),
+        "developer_title": "👨‍💻 ডেভেলপার পরিচিতি",
+        "developer_bio": (
+            "Python Developer | AI Enthusiast | Creator of SC Scan. "
+            "I build intelligent, data-driven web applications with a focus on FinTech and AI. "
+            "SC Scan is my attempt to make market analysis simple for everyday traders through "
+            "clean architecture, automated testing and a smooth user experience."
+        ),
+        "developer_links": "লিংক",
+
+        "admin_title": "🛠️ অ্যাডমিন প্যানেল",
+        "admin_only": "এই পেজ শুধু অ্যাডমিনের জন্য।",
+        "admin_support_messages": "সাপোর্ট মেসেজ",
+        "admin_no_messages": "কোনো মেসেজ নেই।",
+        "admin_resolved": "সমাধান হয়েছে",
+        "admin_status": "অবস্থা",
+
+        "ai_analyze_btn": "🤖 AI বিশ্লেষণ করুন",
+        "ai_analyze_need_login": "AI বিশ্লেষণের জন্য গুগল দিয়ে লগইন করুন।",
+        "ai_analyze_need_scan": "আগে একটি স্ক্যান চালান।",
+        "ai_analyze_need_key": "আপনার Gemini API কী সেভ করা নেই। প্রোফাইল থেকে API কী যোগ করুন।",
+        "ai_analyze_go_profile": "প্রোফাইলে যান",
+        "ai_analyzing_short": "অরন্যা বিশ্লেষণ করছে...",
+        "ai_analyze_failed": "AI বিশ্লেষণ ব্যর্থ: {err}",
+        "ai_analysis_disclaimer": "এটি আর্থিক পরামর্শ নয় বলে একটি ছোট সতর্কতা যোগ করো।",
+
+        "home_welcome": "Welcome",
+        "home_sub": "Stock & crypto scan",
+        "scan_btn_home": "স্ক্যান করুন",
+        "guest_limit_hit": "🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে লগইন করুন।",
+
+        "dev_links_label": "লিংক",
     },
     "en": {
         "app_title": "SC Scan", "app_tagline": "Scan crypto and stocks in one click", "language": "Language", "loading": "Loading...",
@@ -61,16 +160,117 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "ai_quota_exceeded": "AI usage limit for this session reached. Add your own API key to remove the limit.", "ai_run_scan_first": "Run a scan before using AI analysis.",
         "ai_error": "AI analysis failed. Please try again shortly.", "ai_invalid_key": "The API key is invalid or expired.", "ai_provider_unavailable": "This AI provider is not available yet.",
         "ai_rate_limited": "AI rate limit reached. Please try again later.", "ai_result_title": "AI analysis result", "ai_get_key_hint": "Where do I get an API key?",
-        "error_generic": "Error: {error_detail}", 
-        "error_network": "Network or server problem. Please try again.", "error_data_fetch": "Could not fetch data for {symbol}.",
+        "error_generic": "Something went wrong. Please try again.", "error_network": "Network or server problem. Please try again.", "error_data_fetch": "Could not fetch data for {symbol}.",
         "error_not_enough_data": "Not enough data for {symbol}.", "error_binance_blocked": "Binance blocks access from this server. Try running the app locally.",
         "error_rate_limited": "The data source is rate-limiting requests. Try again soon.", "error_invalid_symbol": "Invalid symbol: {symbol}",
         "disclaimer_title": "Disclaimer", "disclaimer": "This app is for education and information only. It is not financial or investment advice. Trading involves risk and you can lose all of your capital. Do your own research.",
         "ai_disclaimer": "AI analysis can be wrong or incomplete. Do not use it as the sole basis for a decision.", "start_hint": "Select symbols from the sidebar and click 'Scan' to start.",
         "errors_title": "Scan errors", "skip_open_candle": "Skip open candle", "skip_open_candle_help": "Skip the currently forming candle for more stable signals.",
-        "ai_symbols_used": "Analyzed: {symbols}", "ai_symbols_skipped": "{n} symbols skipped"
+        "ai_symbols_used": "Analyzed: {symbols}", "ai_symbols_skipped": "{n} symbols skipped",
+
+        # new keys
+        "menu_open": "Menu",
+        "login_btn": "Login",
+        "logout_btn": "Logout",
+        "profile_title": "Profile",
+        "profile_edit": "Profile Edit",
+        "profile_name": "Your name",
+        "profile_name_save": "Save name",
+        "profile_name_saved": "Name saved.",
+        "profile_api_key": "Gemini API Key",
+        "profile_api_key_save": "Save API Key",
+        "profile_api_key_saved": "API Key saved.",
+        "profile_api_key_exists": "Your API Key is saved ✅",
+        "profile_api_key_missing": "No API Key saved yet.",
+        "profile_api_key_hint": "Where to get API Key? https://aistudio.google.com/app/apikey",
+        "profile_api_key_placeholder": "New Gemini API Key",
+        "profile_name_missing": "Enter a name first.",
+        "profile_api_missing": "Enter a key first.",
+        "profile_api_key_save_failed": "Could not save.",
+        "encryption_missing": "Encryption key not set. Add [encryption] fernet_key in Streamlit Secrets.",
+        "back_home": "← Back to Home",
+        "back_login": "← Back to Login",
+
+        "login_page_title": "🔐 Login",
+        "login_page_desc": "Login with Google to use SC Scan.",
+        "login_terms_checkbox": "I have read and accept the Terms & Conditions.",
+        "login_read_terms": "📜 Read Terms",
+        "login_google": "🔴 Login with Google",
+        "terms_page_title": "📜 Terms & Conditions",
+        "terms_accept_title": "📜 Accept Terms",
+        "terms_accept_checkbox": "I have read and accept the Terms above.",
+        "terms_accept_btn": "Complete signup",
+        "terms_accepted_msg": "Thank you! You can now use the app.",
+        "terms_accept_failed": "Could not save. Please try again.",
+
+        "helpdesk_title": "📚 Helpdesk",
+        "helpdesk_body": (
+            "**What is SC Scan?**\n"
+            "SC Scan is a trading dashboard that scans crypto and US stocks in one click.\n\n"
+            "**What you can do:**\n"
+            "- **Stock & crypto scan:** pick market (crypto/stocks), timeframe and symbols, then click 'Scan'.\n"
+            "- **Top 5 suggestions:** best 5 symbols by score.\n"
+            "- **TradingView chart:** live chart of the top symbol.\n"
+            "- **AI analysis:** click the button after scan to get a Gemini analysis (needs your API key).\n"
+            "- **Coin details, Risk calculator, Watchlist, Journal, Alerts, Paper trading, Social trading, Leaderboard.**\n"
+            "- **Telegram bot:** send `/link your_email` to `@sc_scanbot` to receive price alerts.\n\n"
+            "**Not finding something:** send a message via Support; the developer will help.\n\n"
+            "**API Key:** https://aistudio.google.com/app/apikey"
+        ),
+        "support_title": "🆘 Support",
+        "support_login_needed": "Login to send a support message.",
+        "support_placeholder": "Describe your issue",
+        "support_send": "Send",
+        "support_sent": "Your message has been sent. The developer will review it.",
+        "support_send_failed": "Could not send.",
+        "support_write_first": "Write your issue first.",
+        "support_previous": "Your previous messages",
+        "support_none": "No messages sent yet.",
+
+        "privacy_title": "🔐 Privacy Policy",
+        "privacy_body": (
+            "- **What we store:** email, name (optional), watchlist, journal, alerts, paper trades, social trades, telegram link, Gemini API key (encrypted).\n"
+            "- **How it is protected:** data on Neon PostgreSQL; API key encrypted with Fernet. Secrets are in Streamlit Secrets/Environment Variables, not in code.\n"
+            "- **Third parties:** Binance, Yahoo Finance, Alternative.me, CryptoCompare, Google Gemini — their own policies apply.\n"
+            "- **What we do not do:** we do not sell your data or share it for ads.\n"
+            "- **Deletion:** message Support to request account data deletion."
+        ),
+        "developer_title": "👨‍💻 Developer",
+        "developer_bio": (
+            "Python Developer | AI Enthusiast | Creator of SC Scan. "
+            "I build intelligent, data-driven web applications with a focus on FinTech and AI. "
+            "SC Scan is my attempt to make market analysis simple for everyday traders through "
+            "clean architecture, automated testing and a smooth user experience."
+        ),
+        "developer_links": "Links",
+
+        "admin_title": "🛠️ Admin Panel",
+        "admin_only": "This page is only for the admin.",
+        "admin_support_messages": "Support messages",
+        "admin_no_messages": "No messages.",
+        "admin_resolved": "Mark resolved",
+        "admin_status": "Status",
+
+        "ai_analyze_btn": "🤖 Run AI analysis",
+        "ai_analyze_need_login": "Login with Google for AI analysis.",
+        "ai_analyze_need_scan": "Run a scan first.",
+        "ai_analyze_need_key": "Your Gemini API Key is not saved. Add it in Profile.",
+        "ai_analyze_go_profile": "Go to Profile",
+        "ai_analyzing_short": "Aranya is analyzing...",
+        "ai_analyze_failed": "AI analysis failed: {err}",
+        "ai_analysis_disclaimer": "Add a short reminder that this is not financial advice.",
+
+        "home_welcome": "Welcome",
+        "home_sub": "Stock & crypto scan",
+        "scan_btn_home": "Scan",
+        "guest_limit_hit": "🔒 You have used your 5 guest scans. Login for unlimited scans.",
+
+        "dev_links_label": "Links",
     },
 }
+
+_PLACEHOLDER_RE = re.compile(r"\{(\w+)\}")
+
 
 def get_lang() -> str:
     try:
@@ -79,6 +279,14 @@ def get_lang() -> str:
     except Exception:
         lang = DEFAULT_LANG
     return lang if lang in TRANSLATIONS else DEFAULT_LANG
+
+
+def set_lang(lang: str) -> None:
+    if lang not in TRANSLATIONS:
+        return
+    import streamlit as st
+    st.session_state["lang"] = lang
+
 
 def t(key: str, **kwargs) -> str:
     lang = get_lang()
@@ -89,3 +297,26 @@ def t(key: str, **kwargs) -> str:
         except (KeyError, IndexError, ValueError):
             pass
     return text
+
+
+def validate_translations() -> List[str]:
+    problems: List[str] = []
+    langs = list(TRANSLATIONS)
+    base = TRANSLATIONS["en"]
+    for lang in langs:
+        if lang not in SUPPORTED_LANGS:
+            problems.append(f"Language '{lang}' missing from config.SUPPORTED_LANGS")
+    for lang in langs:
+        missing = set(base) - set(TRANSLATIONS[lang])
+        extra = set(TRANSLATIONS[lang]) - set(base)
+        for key in sorted(missing):
+            problems.append(f"[{lang}] missing key: {key}")
+        for key in sorted(extra):
+            problems.append(f"[{lang}] extra key not in 'en': {key}")
+        for key, text in TRANSLATIONS[lang].items():
+            if not text.strip():
+                problems.append(f"[{lang}] empty text: {key}")
+            if key in base:
+                if set(_PLACEHOLDER_RE.findall(text)) != set(_PLACEHOLDER_RE.findall(base[key])):
+                    problems.append(f"[{lang}] placeholder mismatch: {key}")
+    return problemsproblems
