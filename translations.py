@@ -87,7 +87,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "- **TradingView চার্ট:** টপ সিম্বলের লাইভ চার্ট।\n"
             "- **AI বিশ্লেষণ:** স্ক্যানের পর বাটনে ক্লিক করলে Gemini দিয়ে বিশ্লেষণ (আপনার API কী দরকার)।\n"
             "- **কয়েন ডিটেইলস, রিস্ক ক্যালকুলেটর, ওয়াচলিস্ট, জার্নাল, অ্যালার্ট, পেপার ট্রেডিং, সোশ্যাল ট্রেডিং, লিডারবোর্ড।**\n"
-            "- **টেলিগ্রাম বট:** `@sc_scanbot`-এ `/link আপনার_ইমেইল` দিলে প্রাইস অ্যালার্ট পাবেন।\n\n"
+            "- **টেলিগ্রাম বট:** অ্যালার্ট ট্যাব থেকে কোড তৈরি করে `@sc_scanbot`-এ `/link আপনার_কোড` দিলে প্রাইস অ্যালার্ট পাবেন।\n\n"
             "**কিছু না পেলে:** সাপোর্টে মেসেজ পাঠান; ডেভেলপার দেখে সমাধান দেবেন।\n\n"
             "**API কী:** https://aistudio.google.com/app/apikey"
         ),
@@ -140,6 +140,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "guest_limit_hit": "🔒 আপনি গেস্ট হিসেবে আপনার ৫টি স্ক্যানের লিমিট শেষ করেছেন। আরও স্ক্যান করতে লগইন করুন।",
 
         "dev_links_label": "লিংক",
+
+        # ---------- টেলিগ্রাম লিংক (কোড দিয়ে) ----------
+        "tg_title": "টেলিগ্রাম বট লিংক",
+        "tg_intro": "নিরাপত্তার জন্য ইমেইল দিয়ে নয়, এখান থেকে তৈরি কোড দিয়ে বট লিংক করতে হয়।",
+        "tg_generate_btn": "লিংক কোড তৈরি করুন",
+        "tg_code_instruction": "বটে (@sc_scanbot) এই মেসেজটি পাঠান। কোডটি {minutes} মিনিট চলবে এবং একবারই কাজ করবে:",
+        "tg_code_expired": "কোডের মেয়াদ শেষ। নতুন কোড তৈরি করুন।",
+        "tg_code_failed": "কোড তৈরি করা যায়নি। একটু পরে আবার চেষ্টা করুন।",
+        "tg_linked_count": "✅ {n}টি টেলিগ্রাম চ্যাট লিংক করা আছে।",
+        "tg_not_linked": "এখনো কোনো টেলিগ্রাম চ্যাট লিংক করা নেই।",
+        "tg_unlink_btn": "সব টেলিগ্রাম লিংক বাতিল করুন",
+        "tg_unlinked": "সব টেলিগ্রাম লিংক বাতিল হয়েছে।",
+        "tg_old_link_note": "আগের পদ্ধতিতে (ইমেইল দিয়ে) করা লিংক নিরাপত্তার জন্য বাতিল গণ্য হয়েছে। নতুন কোড দিয়ে আবার লিংক করুন।",
+
+        # ---------- নিরাপত্তা ও সীমা (ভাগ ২) ----------
+        "chat_rate_limited": "আপনি অনেক বেশি প্রশ্ন করেছেন। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+        "chat_unavailable": "⚠️ অরন্যা এখন বন্ধ আছে। পরে আবার চেষ্টা করুন।",
+        "chat_error": "⚠️ দুঃখিত, এখন উত্তর দিতে পারছি না। একটু পরে আবার চেষ্টা করুন।",
+        "support_rate_limited": "আপনি অনেক মেসেজ পাঠিয়েছেন। এক ঘণ্টা পর আবার চেষ্টা করুন।",
+        "too_many_requests": "অনেক বেশি রিকোয়েস্ট হয়েছে। কিছুক্ষণ পর আবার চেষ্টা করুন।",
+        "guest_scan_busy": "এখন অনেক ব্যবহারকারী স্ক্যান করছে। একটু পরে চেষ্টা করুন, অথবা লগইন করুন।",
+        "paper_balance": "ক্যাশ ব্যালেন্স (ডেমো)",
+        "paper_insufficient_holding": "এই সিম্বলে আপনার এত পরিমাণ নেই, তাই বিক্রি করা যাবে না।",
     },
     "en": {
         "app_title": "SC Scan", "app_tagline": "Scan crypto and stocks in one click", "language": "Language", "loading": "Loading...",
@@ -213,7 +236,7 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
             "- **TradingView chart:** live chart of the top symbol.\n"
             "- **AI analysis:** click the button after scan to get a Gemini analysis (needs your API key).\n"
             "- **Coin details, Risk calculator, Watchlist, Journal, Alerts, Paper trading, Social trading, Leaderboard.**\n"
-            "- **Telegram bot:** send `/link your_email` to `@sc_scanbot` to receive price alerts.\n\n"
+            "- **Telegram bot:** create a code in the Alerts tab, then send `/link your_code` to `@sc_scanbot` to receive price alerts.\n\n"
             "**Not finding something:** send a message via Support; the developer will help.\n\n"
             "**API Key:** https://aistudio.google.com/app/apikey"
         ),
@@ -266,6 +289,29 @@ TRANSLATIONS: Dict[str, Dict[str, str]] = {
         "guest_limit_hit": "🔒 You have used your 5 guest scans. Login for unlimited scans.",
 
         "dev_links_label": "Links",
+
+        # ---------- Telegram link (one-time code) ----------
+        "tg_title": "Link Telegram bot",
+        "tg_intro": "For security the bot is linked with a code created here, not with an e-mail address.",
+        "tg_generate_btn": "Generate link code",
+        "tg_code_instruction": "Send this message to the bot (@sc_scanbot). The code works for {minutes} minutes and only once:",
+        "tg_code_expired": "The code has expired. Generate a new one.",
+        "tg_code_failed": "Could not create a code. Please try again shortly.",
+        "tg_linked_count": "✅ {n} Telegram chat(s) linked.",
+        "tg_not_linked": "No Telegram chat is linked yet.",
+        "tg_unlink_btn": "Revoke all Telegram links",
+        "tg_unlinked": "All Telegram links were revoked.",
+        "tg_old_link_note": "Links made the old way (with an e-mail) were cancelled for security. Link again with a new code.",
+
+        # ---------- Security and limits (part 2) ----------
+        "chat_rate_limited": "You have asked too many questions. Please try again in a while.",
+        "chat_unavailable": "⚠️ Aranya is unavailable right now. Please try again later.",
+        "chat_error": "⚠️ Sorry, I cannot answer right now. Please try again shortly.",
+        "support_rate_limited": "You have sent many messages. Please try again in an hour.",
+        "too_many_requests": "Too many requests. Please try again in a while.",
+        "guest_scan_busy": "Many users are scanning right now. Try again shortly, or log in.",
+        "paper_balance": "Cash balance (demo)",
+        "paper_insufficient_holding": "You do not hold that much of this symbol, so it cannot be sold.",
     },
 }
 
@@ -319,4 +365,4 @@ def validate_translations() -> List[str]:
             if key in base:
                 if set(_PLACEHOLDER_RE.findall(text)) != set(_PLACEHOLDER_RE.findall(base[key])):
                     problems.append(f"[{lang}] placeholder mismatch: {key}")
-    return problemsproblems
+    return problems
