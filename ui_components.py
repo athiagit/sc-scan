@@ -813,11 +813,48 @@ def render_journal_tab() -> None:
         st.info("কোনো ট্রেড সেভ করা নেই।" if get_lang() == "bn" else "No trades saved.")
 
 
+def _render_telegram_link_card() -> None:
+    """Telegram linking is proven by a one-time code created here while logged in (never by e-mail)."""
+    with st.expander("🤖 " + t("tg_title"), expanded=False):
+        st.caption(t("tg_intro"))
+        linked = db.count_telegram_links(st.user.email)
+        if linked:
+            st.success(t("tg_linked_count", n=linked))
+            if st.button(t("tg_unlink_btn"), key="tg_unlink_all"):
+                if db.remove_telegram_links(st.user.email):
+                    st.session_state.pop("tg_link_code", None)
+                    st.success(t("tg_unlinked"))
+                    st.rerun()
+        else:
+            st.info(t("tg_not_linked"))
+            st.caption(t("tg_old_link_note"))
+
+        if st.button(t("tg_generate_btn"), key="tg_generate"):
+            code = db.create_telegram_link_code(st.user.email)
+            if code:
+                st.session_state["tg_link_code"] = (code, datetime.now(timezone.utc).timestamp()
+                                                    + db.LINK_CODE_TTL_MINUTES * 60)
+            else:
+                st.session_state.pop("tg_link_code", None)
+                st.error(t("tg_code_failed"))
+
+        stored = st.session_state.get("tg_link_code")
+        if stored:
+            code, expires_at = stored
+            if datetime.now(timezone.utc).timestamp() < expires_at:
+                st.write(t("tg_code_instruction", minutes=db.LINK_CODE_TTL_MINUTES))
+                st.code(f"/link {code}", language=None)
+            else:
+                st.session_state.pop("tg_link_code", None)
+                st.warning(t("tg_code_expired"))
+
+
 def render_alerts_tab() -> None:
     st.markdown("### 🔔 প্রাইস অ্যালার্ট" if get_lang() == "bn" else "### 🔔 Price Alerts")
     if not st.user.is_logged_in:
         st.warning(t("login_page_desc"))
         return
+    _render_telegram_link_card()
     with st.form("alert_form"):
         st.write("নতুন অ্যালার্ট সেট করুন:" if get_lang() == "bn" else "Set a new alert:")
         col1, col2, col3 = st.columns(3)
