@@ -1,8 +1,10 @@
 from __future__ import annotations
 import logging
 import time
+import traceback
 from datetime import datetime, timezone
 from typing import Dict, List, Tuple
+from urllib.parse import quote
 
 import streamlit as st
 import plotly.graph_objects as go
@@ -55,24 +57,36 @@ def run_scan(settings: ui.Settings) -> ui.ScanState:
     )
 
 
+def _scan_allowed() -> bool:
+    """Guest limits + per-minute limit. Counters change only when a scan really starts."""
+    limiter = ui.rate_limiter()
+    guest = not st.user.is_logged_in
+    if guest and st.session_state["guest_scans"] >= ui.GUEST_SCAN_LIMIT:
+        st.error(t("guest_limit_hit"))
+        return False
+    if guest and not limiter.allow("scan:guest:global", ui.GUEST_SCAN_GLOBAL, 3600):
+        st.error(t("guest_scan_busy"))
+        return False
+    if not limiter.allow("scan:" + ui.identity(), ui.SCAN_LIMIT_PER_MINUTE, 60):
+        st.error(t("too_many_requests"))
+        return False
+    if guest:
+        st.session_state["guest_scans"] += 1
+    return True
+
+
 def render_home_page():
     settings = ui.render_home_controls()
 
     if st.button(t("scan_btn_home"), type="primary", key="scan_btn_home"):
-        if not st.user.is_logged_in:
-            if st.session_state["guest_scans"] >= 5:
-                st.error(t("guest_limit_hit"))
-            else:
-                st.session_state["guest_scans"] += 1
-                if not settings.symbols:
-                    st.warning(t("no_symbols"))
-                else:
-                    st.session_state[SCAN_KEY] = run_scan(settings)
-        else:
-            if not settings.symbols:
-                st.warning(t("no_symbols"))
-            else:
+        if not settings.symbols:
+            st.warning(t("no_symbols"))
+        elif _scan_allowed():
+            try:
                 st.session_state[SCAN_KEY] = run_scan(settings)
+            except Exception as exc:
+                logger.error("Scan failed: %s", type(exc).__name__)
+                st.error(t("error_generic"))
 
     scan = st.session_state.get(SCAN_KEY)
 
@@ -85,14 +99,14 @@ def render_home_page():
             top_symbol = scan.results[0].symbol
             ui.render_tradingview_chart(top_symbol)
             if scan.market == "crypto":
-                binance_url = f"https://www.binance.com/en/trade/{top_symbol.replace('USDT', '_USDT')}?type=spot"
+                binance_url = f"https://www.binance.com/en/trade/{quote(top_symbol.replace('USDT', '_USDT'), safe='_')}?type=spot"
                 st.link_button(
                     f"🛒 {top_symbol} বাইন্যান্সে ট্রেড করুন" if get_lang() == "bn"
                     else f"🛒 Trade {top_symbol} on Binance",
                     binance_url, use_container_width=True,
                 )
             else:
-                yahoo_url = f"https://finance.yahoo.com/quote/{top_symbol}"
+                yahoo_url = f"https://finance.yahoo.com/quote/{quote(top_symbol, safe='')}"
                 st.link_button(
                     f"🛒 {top_symbol} Yahoo Finance-এ দেখুন" if get_lang() == "bn"
                     else f"🛒 View {top_symbol} on Yahoo Finance",
@@ -180,4 +194,10 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except Exception as exc:  # st.rerun()/st.stop() are BaseException subclasses and pass through
+        # Never show a Python traceback to visitors; log the type and the call frames only
+        # (the exception text can contain host names or credentials).
+        logger.error("Unhandled %s at:\n%s", type(exc).__name__, "".join(traceback.format_tb(exc.__traceback__)))
+        st.error(t("error_generic"))
