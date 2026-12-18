@@ -33,9 +33,11 @@ from __future__ import annotations
 
 import logging
 import re
+import threading
 import time
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Callable, Deque, Dict, List, Optional, Sequence, Tuple
 
 import pandas as pd
 import requests
@@ -70,6 +72,24 @@ _BACKOFF_BASE_SECONDS = 0.5
 
 # Kept as a module variable so tests can replace it and run instantly.
 _sleep = time.sleep
+
+# Server-wide budget of UNCACHED provider requests per minute (all sessions together).
+# Without it, many visitors scanning different symbols could exhaust the shared IP quota and get
+# the whole server banned by Binance / Yahoo. Cached results do not count.
+UPSTREAM_MAX_PER_MINUTE = 600
+_upstream_lock = threading.Lock()
+_upstream_hits: Deque[float] = deque()
+
+
+def _reserve_upstream_slot(symbol: str = "") -> None:
+    """Count one provider request; raise RateLimitError (stops the scan politely) when over budget."""
+    now = time.monotonic()
+    with _upstream_lock:
+        while _upstream_hits and now - _upstream_hits[0] > 60:
+            _upstream_hits.popleft()
+        if len(_upstream_hits) >= UPSTREAM_MAX_PER_MINUTE:
+            raise RateLimitError(symbol, "server request budget reached")
+        _upstream_hits.append(now)
 
 
 # ----------------------------------------------------------------------------
@@ -330,6 +350,7 @@ def _fetch_yfinance_raw(symbol: str, timeframe: str) -> pd.DataFrame:
 # ----------------------------------------------------------------------------
 def _fetch_uncached(symbol: str, market: str, timeframe: str) -> pd.DataFrame:
     """Download, normalize and size-check one symbol (no caching)."""
+    _reserve_upstream_slot(symbol)
     if market == MARKET_CRYPTO:
         frame = _binance_to_frame(_fetch_binance_raw(symbol, timeframe), symbol)
     else:
