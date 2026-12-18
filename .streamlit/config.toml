@@ -5,3 +5,13 @@ backgroundColor="#0b0e14"
 secondaryBackgroundColor="#151a24"
 textColor="#e2e8f0"
 font="sans serif"
+[theme]
+base="dark"
+primaryColor="#6366f1"
+backgroundColor="#0b0e14"
+secondaryBackgroundColor="#151a24"
+textColor="#e2e8f0"
+font="sans serif"
+
+[client]
+showErrorDetails = "none"
