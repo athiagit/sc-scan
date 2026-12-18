@@ -1,13 +1,15 @@
-streamlit[auth]>=1.42.0
-pandas>=2.0.0
-numpy>=1.24.0
-requests>=2.31.0
+# SC Scan web app (Streamlit Cloud). Names checked against the imports in the code.
+# Upper bounds stop a future major release from silently breaking the app.
+# For exact reproducibility run `pip freeze` in a working environment and pin from that output.
+streamlit[auth]>=1.42.0,<2
+pandas>=2.0.0,<3
+numpy>=1.24.0,<3
+requests>=2.31.0,<3
 yfinance>=0.2.30
-pytest>=8.0.0
-plotly>=5.18.0
-psycopg[binary]>=3.1.0
-sqlalchemy>=2.0.0
-streamlit-extras>=0.4.0
-google-genai
-Pillow
-cryptography
+plotly>=5.18.0,<7
+psycopg[binary]>=3.1.0,<4
+sqlalchemy>=2.0.0,<3
+streamlit-extras>=0.4.0,<1
+google-genai>=1.0.0
+Pillow>=10.0.0
+cryptography>=42.0.0
