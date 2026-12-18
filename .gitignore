@@ -1,8 +1,26 @@
+# Save this file as .gitignore (both repositories).
+
+# --- Secrets: NEVER commit ---
 .streamlit/secrets.toml
+secrets.toml
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+
+# --- Python ---
 __pycache__/
 *.py[cod]
 .pytest_cache/
 venv/
+.venv/
 env/
+
+# --- Editor / OS / logs ---
 .DS_Store
 Thumbs.db
+.idea/
+.vscode/
+*.log
