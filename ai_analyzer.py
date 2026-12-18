@@ -54,12 +54,11 @@ class AINoDataError(AIError):
     translation_key = "ai_run_scan_first"
 
 def describe_ai_error(exc: BaseException) -> Tuple[str, Dict[str, str]]:
+    """Only a translation key goes to the UI. The provider's own message (exc.detail) can echo
+    request data, so it is logged (scrubbed) but never shown to visitors."""
     if isinstance(exc, (AIError, SecretsError)):
-        # যদি এরর মেসেজে ডিটেইল থাকে, তবে সেটি রিটার্ন করব
-        if isinstance(exc, AIError) and exc.detail:
-            return "error_generic", {"error_detail": exc.detail}
         return exc.translation_key, {}
-    return "error_generic", {"error_detail": str(exc)}
+    return "error_generic", {}
 
 class AIProvider(ABC):
     id: ClassVar[str]
@@ -71,6 +70,11 @@ class AIProvider(ABC):
         return f"{type(self).__name__}(model={self.model!r}, api_key='***')"
     @abstractmethod
     def generate(self, system_prompt: str, user_prompt: str) -> str: ...
+    def _scrub(self, message: str, max_len: int = 200) -> str:
+        """Remove the API key (if the provider echoed it) and shorten, before logging or raising."""
+        if self._api_key:
+            message = message.replace(self._api_key, "***")
+        return message[:max_len]
 
 @dataclass(frozen=True)
 class RequestSpec:
@@ -107,8 +111,8 @@ class HTTPJSONProvider(AIProvider):
             
             # আসল এরর মেসেজটি বের করা
             err_msg = "Unknown Error"
-            if isinstance(data, dict) and "error" in data:
-                err_msg = str(data["error"].get("message", "No message"))
+            if isinstance(data, dict) and isinstance(data.get("error"), dict):
+                err_msg = self._scrub(str(data["error"].get("message", "No message")))
                 
             logger.warning("AI provider %s returned HTTP %s. Message: %s", self.id, status, err_msg)
             
