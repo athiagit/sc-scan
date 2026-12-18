@@ -131,9 +131,13 @@ def init_db():
             session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS display_name TEXT"))
             session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS gemini_api_key TEXT"))
             session.execute(text("ALTER TABLE users ADD COLUMN IF NOT EXISTS terms_accepted_at TIMESTAMP"))
+            # Links created before this migration (email-only /link) are NOT trusted:
+            # existing rows get verified = FALSE and the owner must re-link with a code.
+            session.execute(text("ALTER TABLE telegram_links ADD COLUMN IF NOT EXISTS verified BOOLEAN NOT NULL DEFAULT FALSE"))
             session.commit()
     except Exception as e:
-        st.error(f"ডেটাবেস ইনিশিয়ালাইজেশন এরর: {e}")
+        _log_err("init_db", e)
+        st.error("ডেটাবেস চালু করা যায়নি। কিছুক্ষণ পর আবার চেষ্টা করুন। / Database could not be started. Please try again shortly.")
 
 
 def hash_password(password: str) -> str:
