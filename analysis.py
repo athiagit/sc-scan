@@ -25,6 +25,7 @@ back-tested for profitability.
 
 from __future__ import annotations
 
+import logging
 import math
 from dataclasses import dataclass
 from typing import Dict, Mapping, Optional, Tuple
@@ -45,6 +46,8 @@ from config import (
     SMA_SCORE,
 )
 from indicators import InsufficientDataError, add_indicators, required_candles
+
+logger = logging.getLogger(__name__)
 
 MAX_SCORE = RSI_SCORE + MACD_SCORE + SMA_SCORE
 MIN_SCORE = -MAX_SCORE
@@ -104,8 +107,11 @@ def _is_missing(value) -> bool:
 
 
 def _clean(value) -> Optional[float]:
-    """numpy/pandas number -> plain float, or None when missing."""
-    return None if _is_missing(value) else float(value)
+    """numpy/pandas number -> plain float, or None when missing or not finite (inf from bad data)."""
+    if _is_missing(value):
+        return None
+    number = float(value)
+    return number if math.isfinite(number) else None
 
 
 def score_rsi(rsi_value: Optional[float]) -> Reason:
@@ -257,7 +263,8 @@ def analyze_all(
     """Analyze every frame; one bad symbol never stops the others.
 
     Returns (results, errors). `errors` holds InsufficientDataError / KeyError
-    etc. per symbol, so the UI can show a message for each.
+    etc. per symbol, so the UI can show a message for each. Unexpected errors are
+    logged by type only and also end up in `errors` (shown as a generic message).
     """
     results: Dict[str, AnalysisResult] = {}
     errors: Dict[str, Exception] = {}
@@ -265,6 +272,9 @@ def analyze_all(
         try:
             results[symbol] = analyze_frame(frame, symbol, skip_last_candle)
         except (InsufficientDataError, KeyError, TypeError) as exc:
+            errors[symbol] = exc
+        except Exception as exc:  # noqa: BLE001 — one broken frame must never stop the other symbols
+            logger.warning("Analysis failed for %s: %s", symbol, type(exc).__name__)
             errors[symbol] = exc
     return results, errors
 
